@@ -1,0 +1,325 @@
+// PS5 App Tester - The results of a run: a page to read, and a file for other programs.
+// Copyright (C) 2026 BlackBearReloaded
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "report/report.hpp"
+
+#include "base/json.hpp"
+#include "base/text.hpp"
+
+#include <algorithm>
+
+namespace tester
+{
+namespace
+{
+
+constexpr const char *kStyle = R"css(
+:root {
+  color-scheme: light dark;
+  --page: #f6f7f9; --card: #ffffff; --line: #dfe3e8; --text: #171b21; --soft: #5a6472;
+  --good: #14743c; --good-back: #e3f4e9; --bad: #b3261e; --bad-back: #fce9e7; --warn: #8a5300; --warn-back: #fdf0da;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101318; --card: #191d24; --line: #2c323c; --text: #e8ebf0; --soft: #9aa5b4;
+    --good: #6fd598; --good-back: #14301f; --bad: #ff9a91; --bad-back: #3b1a18; --warn: #f3c06b; --warn-back: #35270f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 20px; margin: 44px 0 12px; }
+h3 { font-size: 15px; margin: 24px 0 8px; }
+p { margin: 0 0 12px; max-width: 72ch; }
+a { color: inherit; }
+.soft { color: var(--soft); }
+.verdict { display: flex; gap: 16px 28px; align-items: baseline; flex-wrap: wrap; margin: 28px 0 0; padding: 20px 24px; border-radius: 12px; }
+.verdict strong { font-size: 24px; }
+.verdict.good { background: var(--good-back); color: var(--good); }
+.verdict.bad { background: var(--bad-back); color: var(--bad); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; overflow: hidden; }
+.card > summary { display: flex; gap: 14px; align-items: baseline; padding: 14px 18px; cursor: pointer; list-style: none; }
+.card > summary::-webkit-details-marker { display: none; }
+.card > summary:hover .name { text-decoration: underline; }
+.card > summary .name { font-weight: 600; flex: 1; }
+.card > div { border-top: 1px solid var(--line); padding: 16px 18px 20px; }
+.tag { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 99px; white-space: nowrap; }
+.tag.passed { background: var(--good-back); color: var(--good); }
+.tag.failed, .tag.problem { background: var(--bad-back); color: var(--bad); }
+.tag.warning { background: var(--warn-back); color: var(--warn); }
+.tag.skipped, .tag.note { background: var(--page); color: var(--soft); }
+.why { background: var(--bad-back); color: var(--bad); border-radius: 8px; padding: 10px 14px; margin: 0 0 16px; overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td { padding: 6px 12px 6px 0; vertical-align: top; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+tr:first-child td { border-top: 0; }
+td.time { white-space: nowrap; color: var(--soft); font-variant-numeric: tabular-nums; width: 1%; }
+td.kind { white-space: nowrap; width: 1%; }
+td code { font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+tr.failed td { color: var(--bad); }
+tr.skipped td { color: var(--soft); }
+.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.pictures figure { margin: 0; }
+.pictures img { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line); }
+.pictures figcaption { font-size: 13px; color: var(--soft); margin-top: 4px; }
+.finding { padding: 14px 18px; border-top: 1px solid var(--line); display: flex; gap: 14px; align-items: baseline; }
+.finding:first-child { border-top: 0; }
+.finding p { margin: 2px 0 0; font-size: 14px; }
+pre { margin: 10px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--page); font: 12.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+details.more { margin-top: 18px; }
+details.more > summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+ul { margin: 0; padding-left: 20px; }
+li { margin: 4px 0; max-width: 72ch; }
+)css";
+
+const char *name_of_outcome(Outcome outcome)
+{
+    return outcome == Outcome::passed   ? "passed"
+           : outcome == Outcome::failed ? "failed"
+                                        : "skipped";
+}
+
+std::string seconds(std::int64_t milliseconds)
+{
+    return format("%.1f s", static_cast<double>(milliseconds) / 1000.0);
+}
+
+std::string tag(const std::string &name)
+{
+    return "<span class=\"tag " + name + "\">" + name + "</span>";
+}
+
+std::size_t passed_tests(const RunResult &run)
+{
+    return static_cast<std::size_t>(std::count_if(
+        run.tests.begin(), run.tests.end(), [](const TestResult &test) { return test.passed; }));
+}
+
+std::size_t problems(const RunResult &run)
+{
+    return static_cast<std::size_t>(std::count_if(run.findings.begin(), run.findings.end(),
+                                                  [](const Finding &finding)
+                                                  { return finding.weight == Weight::problem; }));
+}
+
+std::string word_for(const RunResult &run)
+{
+    return run.passed() ? "Passed" : run.finished() ? "Failed" : "Not finished";
+}
+
+std::string verdict(const RunResult &run)
+{
+    const std::size_t all = std::max(run.planned, run.tests.size());
+    std::string text =
+        format("%zu of %zu test%s passed", passed_tests(run), all, all == 1 ? "" : "s");
+    if (!run.finished())
+        text += format("; %zu did not run", all - run.tests.size());
+    if (const std::size_t count = problems(run); count != 0)
+        text += format("; %zu problem%s in the package", count, count == 1 ? "" : "s");
+    return text;
+}
+
+// Only the file's name: a report may be shown to others, whom our folders do not concern.
+std::string file_of(const TestResult &test)
+{
+    return text_of(path_of(test.file).filename());
+}
+
+std::string test_page(const TestResult &test)
+{
+    std::string out =
+        std::string("<details class=\"card\"") + (test.passed ? "" : " open") + "><summary>" +
+        tag(test.passed ? "passed" : "failed") + "<span class=\"name\">" + html_escape(test.name) +
+        "</span><span class=\"soft\">" + seconds(test.took) + "</span></summary><div>\n";
+    if (!test.passed)
+        out += "<p class=\"why\">" + html_escape(test.why) + "</p>\n";
+    out += "<table>\n";
+    for (const StepResult &step : test.steps)
+    {
+        const std::string outcome = name_of_outcome(step.outcome);
+        out += "<tr class=\"" + outcome + "\"><td class=\"time\">" +
+               (step.outcome == Outcome::skipped ? "" : seconds(step.at)) +
+               "</td><td class=\"kind\">" + outcome + "</td><td><code>" + html_escape(step.text) +
+               "</code>" + (step.message.empty() ? "" : "<br>" + html_escape(step.message)) +
+               "</td></tr>\n";
+    }
+    out += "</table>\n";
+    if (!test.pictures.empty())
+    {
+        out += "<h3>Pictures</h3><div class=\"pictures\">\n";
+        for (const PictureResult &picture : test.pictures)
+            out += "<figure><a href=\"" + html_escape(picture.file) +
+                   "\"><img loading=\"lazy\" src=\"" + html_escape(picture.file) + "\" alt=\"" +
+                   html_escape(picture.name) + "\"></a><figcaption>" + html_escape(picture.name) +
+                   ", after " + seconds(picture.at) + "</figcaption></figure>\n";
+        out += "</div>\n";
+    }
+    if (!test.missing.empty())
+    {
+        out += "<h3>Functions the app called and AnyPS5 does not have</h3><p>";
+        for (std::size_t i = 0; i < test.missing.size(); ++i)
+            out += (i != 0 ? ", " : "") + html_escape(test.missing[i]);
+        out += "</p>\n";
+    }
+    if (!test.last_output.empty())
+        out += "<details class=\"more\"><summary>The last lines the app printed</summary><pre>" +
+               html_escape(test.last_output) + "</pre></details>\n";
+    out += "<details class=\"more\"><summary>Everything that happened</summary><table>\n";
+    for (const Event &event : test.events)
+        out += "<tr" + std::string(event.kind == Kind::crash ? " class=\"failed\"" : "") +
+               "><td class=\"time\">" + seconds(event.at) + "</td><td class=\"kind\">" +
+               name_of(event.kind) + "</td><td>" + html_escape(event.text) + "</td></tr>\n";
+    out += "</table></details>\n<p class=\"soft\" style=\"margin-top:16px\">" +
+           html_escape(file_of(test)) + format(", line %d. ", test.line) + "<a href=\"" +
+           html_escape(test.folder) + "/\">" +
+           (test.passed ? "Logs and pictures of this test"
+                        : "Logs, pictures and the console's files after this test") +
+           "</a></p></div></details>\n";
+    return out;
+}
+
+std::string page(const RunResult &run)
+{
+    const std::string name = html_escape(run.app.name);
+    std::string out = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta "
+                      "name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+                      "<title>" +
+                      name + ": " + lower(word_for(run)) + "</title><style>" + kStyle +
+                      "</style></head><body><main>\n";
+    out += "<h1>" + name + "</h1><p class=\"soft\">" + html_escape(run.app.title_id) +
+           (run.app.version.empty() ? "" : ", version " + html_escape(run.app.version)) +
+           ". Tested " + html_escape(run.when) +
+           (run.pc.empty() ? "" : " on " + html_escape(run.pc)) + ".</p>\n";
+    out += std::string("<div class=\"verdict ") + (run.passed() ? "good" : "bad") + "\"><strong>" +
+           word_for(run) + "</strong><span>" + html_escape(verdict(run)) + "</span><span>" +
+           show_duration(run.took) + "</span></div>\n";
+    if (!run.tests.empty())
+        out += "<h2>Tests</h2>\n";
+    for (const bool good : {false, true}) // what needs a look comes first
+        for (const TestResult &test : run.tests)
+            if (test.passed == good)
+                out += test_page(test);
+    if (!run.findings.empty())
+    {
+        out += "<h2>The package, looked at without running it</h2><div class=\"card\">\n";
+        for (const Finding &finding : run.findings)
+            out += "<div class=\"finding\">" + tag(name_of(finding.weight)) + "<div><strong>" +
+                   html_escape(finding.title) + "</strong><p class=\"soft\">" +
+                   html_escape(finding.detail) + "</p></div></div>\n";
+        out += "</div>\n";
+    }
+    out += "<h2>What this does not tell you</h2><p>These tests ran on a PC, not on a console. A "
+           "pass here means that the app does what its tests say "
+           "with stand-ins for the console. Still to be checked on a real one:</p><ul>"
+           "<li>Its speed and its memory use. A frame rate from a PC says nothing about a "
+           "console.</li>"
+           "<li>What a console refuses an app: its sandbox, its rights, its limits. The tester "
+           "knows some of these rules, listed above when they apply.</li>"
+           "<li>Installing packages, and starting real games: the games in these tests are "
+           "stand-ins.</li>"
+           "<li>Sound by ear, vibration, and how the controller feels.</li></ul>\n";
+    out += std::string("<p class=\"soft\" style=\"margin-top:40px\">PS5 App Tester ") +
+           PS5TEST_VERSION +
+           (run.engine.empty() ? "" : ", with AnyPS5 " + html_escape(run.engine)) +
+           ".</p></main></body></html>\n";
+    return out;
+}
+
+std::string json_list(const std::vector<std::string> &items, const char *indent)
+{
+    std::string out = "[";
+    for (std::size_t i = 0; i < items.size(); ++i)
+        out += (i != 0 ? ",\n" : "\n") + std::string(indent) + "  " + items[i];
+    return out + (items.empty() ? "]" : "\n" + std::string(indent) + "]");
+}
+
+std::string json_text(const RunResult &run)
+{
+    const auto text = [](const std::string &value) { return json::quote(value); };
+    const auto number = [](std::int64_t value) { return std::to_string(value); };
+    const auto yes = [](bool value) { return std::string(value ? "true" : "false"); };
+    std::vector<std::string> tests;
+    for (const TestResult &test : run.tests)
+    {
+        std::vector<std::string> steps;
+        for (const StepResult &step : test.steps)
+            steps.push_back("{\"line\": " + number(step.line) + ", \"step\": " + text(step.text) +
+                            ", \"outcome\": \"" + name_of_outcome(step.outcome) +
+                            "\", \"at\": " + number(step.at) + ", \"took\": " + number(step.took) +
+                            ", \"message\": " + text(step.message) + "}");
+        std::vector<std::string> events;
+        for (const Event &event : test.events)
+            events.push_back("{\"at\": " + number(event.at) + ", \"kind\": \"" +
+                             name_of(event.kind) + "\", \"text\": " + text(event.text) + "}");
+        std::vector<std::string> pictures;
+        for (const PictureResult &picture : test.pictures)
+            pictures.push_back("{\"name\": " + text(picture.name) + ", \"file\": " +
+                               text(picture.file) + ", \"at\": " + number(picture.at) + "}");
+        std::vector<std::string> missing;
+        for (const std::string &name : test.missing)
+            missing.push_back(text(name));
+        tests.push_back(
+            "{\n      \"name\": " + text(test.name) + ",\n      \"file\": " + text(file_of(test)) +
+            ",\n      \"line\": " + number(test.line) + ",\n      \"passed\": " + yes(test.passed) +
+            ",\n      \"took\": " + number(test.took) + ",\n      \"why\": " + text(test.why) +
+            ",\n      \"steps\": " + json_list(steps, "      ") +
+            ",\n      \"pictures\": " + json_list(pictures, "      ") +
+            ",\n      \"missing\": " + json_list(missing, "      ") +
+            ",\n      \"events\": " + json_list(events, "      ") + "\n    }");
+    }
+    std::vector<std::string> findings;
+    for (const Finding &finding : run.findings)
+        findings.push_back("{\"weight\": \"" + std::string(name_of(finding.weight)) +
+                           "\", \"title\": " + text(finding.title) +
+                           ", \"detail\": " + text(finding.detail) + "}");
+    return "{\n  \"tester\": \"" PS5TEST_VERSION "\",\n  \"anyps5\": " + text(run.engine) +
+           ",\n  \"titleId\": " + text(run.app.title_id) + ",\n  \"name\": " + text(run.app.name) +
+           ",\n  \"version\": " + text(run.app.version) + ",\n  \"when\": " + text(run.when) +
+           ",\n  \"pc\": " + text(run.pc) + ",\n  \"took\": " + number(run.took) +
+           ",\n  \"passed\": " + yes(run.passed()) +
+           ",\n  \"unfinished\": " + yes(!run.finished()) +
+           ",\n  \"package\": " + json_list(findings, "  ") +
+           ",\n  \"tests\": " + json_list(tests, "  ") + "\n}\n";
+}
+
+} // namespace
+
+bool RunResult::finished() const
+{
+    return tests.size() >= planned;
+}
+
+bool RunResult::passed() const
+{
+    return finished() && problems(*this) == 0 && passed_tests(*this) == tests.size();
+}
+
+std::string report_text(const RunResult &run)
+{
+    std::string out;
+    for (const TestResult &test : run.tests)
+    {
+        out += std::string(test.passed ? "  passed  " : "  FAILED  ") + test.name + " (" +
+               show_duration(test.took) + ")\n";
+        if (!test.passed)
+            out += "          " + replace_all(test.why, "\n", "\n          ") + "\n";
+    }
+    for (const Finding &finding : run.findings)
+        if (finding.weight != Weight::note)
+            out += "  " + std::string(name_of(finding.weight)) + " " + finding.title +
+                   "\n          " + finding.detail + "\n";
+    return out + "\n" + word_for(run) + ": " + verdict(run) + "\n";
+}
+
+bool write_report(const RunResult &run, const fs::path &folder, std::string *error)
+{
+    return write_file(folder / "index.html", page(run), error) &&
+           write_file(folder / "results.json", json_text(run), error) &&
+           write_file(folder / "results.txt",
+                      run.app.name + " (" + run.app.title_id + "), " + run.when + "\n\n" +
+                          report_text(run),
+                      error);
+}
+
+} // namespace tester
