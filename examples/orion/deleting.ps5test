@@ -1,0 +1,188 @@
+# What is left in ORION after a game or an app is deleted, and what comes back with its file.
+# ORION 1.3 fails the first three, later versions pass. The last one is for the eye: 1.3 says
+# "0 files deleted" there, although there were none to delete.
+#
+#   ps5test run <ORION's app folder> examples/orion/deleting.ps5test
+include retroarch.txt
+
+test Lists a deleted game again once its file is back
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Reef.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Reef.gba", "label": "Reef", "db_name": "gba.lpl"}
+    ]}
+start
+expect file /data/orion/scan.txt contains titles=5
+# Options, Remove... (the last row), Delete the game file...
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 500ms
+press right
+hold cross 2500ms
+expect no file /mnt/usb0/gba/Dune.gba
+wait 1s
+picture only Reef is left
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+# Settings, Emulators, Scan for emulators
+press r3
+wait 500ms
+press r1 3 times
+press right, cross
+expect log emulators scanned again
+wait 1s
+press circle 2 times
+wait 1s
+picture Dune is back
+press left
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Dune.gba
+
+test Offers no Remove for a game whose drive was pulled out
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Reef.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Reef.gba", "label": "Reef", "db_name": "gba.lpl"}
+    ]}
+start
+expect file /data/orion/scan.txt contains titles=5
+unplug /mnt/usb0
+press options
+wait 500ms
+press up
+wait 500ms
+picture the last row
+# Without Remove... the last row is Move within this tab: one to the right, and Cross keeps the
+# new order. With it, the same buttons get no further than the question before deleting.
+press cross
+wait 500ms
+press right, cross
+expect file /data/orion/library.json contains "sys:Nintendo - Game Boy Advance": [
+
+test Takes a deleted game out of Continue playing
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+start
+press cross
+expect game PPSA90120 within 20s
+wait 2s
+close game
+expect app
+wait 2s
+# From the Game Boy Advance's tab to All, and back.
+press l1 5 times
+wait 1s
+picture Dune in the row
+press r1 5 times
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 500ms
+press right
+hold cross 2500ms
+expect no file /mnt/usb0/gba/Dune.gba
+wait 1s
+press l1 5 times
+wait 1s
+picture no row
+# Above the covers is that row, or without it the choice of the order.
+press up, cross
+expect no game for 4s
+expect app
+
+test Uninstalls two apps one after the other
+game PPSA90011 Lantern Bay
+game PPSA90012 Paper Fleet
+remove /data/homebrew/PPSA90011
+remove /data/homebrew/PPSA90012
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "01.300.000",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "all"
+    }
+start
+# This helper looks for what the console has installed.
+expect helper orion-playtime.elf within 20s
+expect file /data/orion/system-apps/index.txt contains PPSA90012
+wait 2s
+picture five titles
+press right 2 times
+press options
+wait 500ms
+press up 3 times
+picture select several
+press cross
+wait 500ms
+press right, cross
+# Options, Delete... (the sixth row)
+press options
+wait 500ms
+picture two ticked
+press down 5 times
+press cross
+wait 500ms
+picture the question
+press right
+hold cross 2500ms
+expect helper orion-pkginstall.elf
+expect no file /user/app/PPSA90011 within 30s
+expect no file /user/app/PPSA90012 within 30s
+
+test Says how many apps the console is asked to uninstall
+# The test above is too quick to read that. Here a program that is sent never runs, so ORION
+# waits for its answer.
+loader off
+listen 9021
+write /data/orion/system-apps/index.txt
+    PPSA90011
+    PPSA90012
+write /data/orion/system-apps/PPSA90011/param.json
+    {"titleId": "PPSA90011", "contentVersion": "01.000.000", "localizedParameters":
+     {"defaultLanguage": "en-US", "en-US": {"titleName": "Lantern Bay"}}}
+write /data/orion/system-apps/PPSA90012/param.json
+    {"titleId": "PPSA90012", "contentVersion": "01.000.000", "localizedParameters":
+     {"defaultLanguage": "en-US", "en-US": {"titleName": "Paper Fleet"}}}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "01.300.000",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "all"
+    }
+start
+wait 2s
+press right 2 times
+press options
+wait 500ms
+press up 3 times
+press cross
+wait 500ms
+press right, cross
+press options
+wait 500ms
+press down 5 times
+press cross
+wait 500ms
+picture the question
+press right
+hold cross 2500ms
+# "2 apps to uninstall", and nothing about files.
+picture the note

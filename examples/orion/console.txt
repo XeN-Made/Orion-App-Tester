@@ -1,0 +1,15 @@
+# The console the ORION tests start with: ORION is set up and shows 1080p, and there are two
+# games and a USB drive. Nothing here asks the internet for anything.
+copy settings-1080p.bin to /download0/hui/settings.bin
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "01.300.000",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false
+    }
+game PPSA90001 Blue Harbor
+game PPSA90002 Ember Valley
+drive /mnt/usb0 64GB free 20GB

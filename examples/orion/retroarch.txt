@@ -1,0 +1,18 @@
+# The console of console.txt with RetroArch on it, which has cores for the Game Boy Advance, the
+# Game Boy and the DS. ORION opens on the Game Boy Advance's tab with its first game in focus,
+# starts a game without its launch scene, and does not ask which of two cores to use.
+include console.txt
+game PPSA90120 RetroArch
+copy retroarch/cores to /data/homebrew/PPSA90120/cores
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "01.300.000",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "sys:Nintendo - Game Boy Advance"
+    }

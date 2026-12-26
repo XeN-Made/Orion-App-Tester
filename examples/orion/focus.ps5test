@@ -1,0 +1,101 @@
+# The focus stays on its game when ORION looks for the emulators' games again and other games are
+# gone by then. ORION 1.3 fails the first test and the last, later versions pass. It passes the
+# second, although it looks past the end of its list there.
+#
+#   ps5test run <ORION's app folder> examples/orion/focus.ps5test
+include retroarch.txt
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Fen.gba
+copy files/game.bin to /mnt/usb0/gba/Kiln.gba
+copy files/game.bin to /mnt/usb0/gba/Moss.gba
+copy files/game.bin to /mnt/usb0/gba/Reef.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Fen.gba", "label": "Fen", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Moss.gba", "label": "Moss", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Reef.gba", "label": "Reef", "db_name": "gba.lpl"}
+    ]}
+
+test Keeps the focus when two games before it are gone
+start
+expect file /data/orion/scan.txt contains titles=8
+# Kiln, in the middle. Where it was, the shorter list has Reef.
+press right 2 times
+wait 500ms
+remove /mnt/usb0/gba/Dune.gba
+remove /mnt/usb0/gba/Fen.gba
+# Settings, Emulators, Scan for emulators
+press r3
+wait 500ms
+press r1 3 times
+press right, cross
+expect log emulators scanned again: 1 apps, 3 games
+wait 1s
+press circle 2 times
+wait 1s
+picture the focus is still on Kiln
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Kiln.gba
+
+test Keeps the focus on the last game of a list that gets shorter
+start
+expect file /data/orion/scan.txt contains titles=8
+# Reef. Where it was, the shorter list has nothing.
+press right 4 times
+wait 500ms
+remove /mnt/usb0/gba/Dune.gba
+remove /mnt/usb0/gba/Fen.gba
+press r3
+wait 500ms
+press r1 3 times
+press right, cross
+expect log emulators scanned again: 1 apps, 3 games
+wait 1s
+press circle 2 times
+wait 1s
+picture the focus is still on Reef
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Reef.gba
+
+test Keeps the focus in Continue playing
+# Moss was played last and Kiln before it. The names in this file are ORION's own for the two.
+write /data/orion/play-log.txt
+    1798000000 1798003600 rom-25243d49b5bc
+    1798010000 1798013600 rom-52c01de076ac
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "01.300.000",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "all"
+    }
+start
+expect file /data/orion/scan.txt contains titles=8
+wait 1s
+# Above the covers is the row; Kiln is the second in it.
+press up, right
+wait 500ms
+picture the focus is on Kiln in the row
+remove /mnt/usb0/gba/Dune.gba
+remove /mnt/usb0/gba/Fen.gba
+press r3
+wait 500ms
+press r1 3 times
+press right, cross
+expect log emulators scanned again: 1 apps, 3 games
+wait 1s
+press circle 2 times
+wait 1s
+picture the focus is still on Kiln in the row
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Kiln.gba

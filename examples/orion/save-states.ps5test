@@ -1,0 +1,39 @@
+# RetroArch can keep a picture beside each save state. "Continue from the last save state" must
+# take the state, not its picture. ORION 1.3 fails these, later versions pass.
+#
+#   ps5test run <ORION's app folder> examples/orion/save-states.ps5test
+include retroarch.txt
+
+test Continues from a state that has a picture beside it
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+write /data/homebrew/PPSA90120/savestates/mGBA/Dune.state1 the state
+wait 2s
+copy files/cover.png to /data/homebrew/PPSA90120/savestates/mGBA/Dune.state1.png
+start
+expect file /data/orion/scan.txt contains titles=4
+# Options, Continue from the last save state (the second row)
+press options
+wait 500ms
+picture the menu
+press down, cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savestates/mGBA/Dune.state.auto is the state
+
+test Puts right what an earlier Continue took from the picture
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+write /data/homebrew/PPSA90120/savestates/mGBA/Dune.state1 the state
+wait 2s
+copy files/cover.png to /data/homebrew/PPSA90120/savestates/mGBA/Dune.state1.png
+wait 2s
+copy files/cover.png to /data/homebrew/PPSA90120/savestates/mGBA/Dune.state.auto
+start
+expect file /data/orion/scan.txt contains titles=4
+press options
+wait 500ms
+press down, cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savestates/mGBA/Dune.state.auto is the state

@@ -1,0 +1,66 @@
+# ORION Media Center on the test console.
+#
+#   ps5test run <ORION's app folder> examples/orion/orion.ps5test
+include console.txt
+
+test Shows the library and answers the controller
+start
+wait 2s
+picture library
+press right, left
+stick left right 300ms
+picture after the controller
+
+test Plays a game and comes back
+start
+press cross
+expect game PPSA90001 within 20s
+expect closed
+expect message Close Blue Harbor
+wait 2s
+close game
+expect app
+expect helper orion-launcher.elf ends
+wait 3s
+picture back in the library
+
+test Knows the space on every drive
+start
+expect helper orion-launcher.elf ends
+expect file /data/orion/drives-space.txt contains /mnt/usb0 64000000000
+
+test Stays open when no ELF loader runs
+loader off
+start
+press cross
+wait 5s
+picture no loader
+expect no game
+expect app
+
+test Opens by itself after a jailbreak
+# The helper waits until ShadowMountPlus answers here: that is what lists homebrew apps.
+listen 10101
+write /data/orion/title.txt PPSA99062
+send /app0/assets/payloads/orion-autostart.elf
+expect app within 30s
+
+test Opens by itself after rest mode
+write /data/orion/library.json {"setup_done": true, "whats_new_seen": "01.300.000", "auto_art": false, "check_updates": false, "auto_update": false, "title_music": false, "reopen_after_rest": true}
+start
+expect helper orion-resume.elf
+wait 4s
+close app
+wait 4s
+rest 8h
+expect app
+
+test Closes itself when it is asked to
+start
+write /data/orion/dev-request.txt quit - once
+expect closed within 20s
+
+test Shows 50 pictures a second on this PC
+start
+wait 2s
+expect speed 50 for 5s

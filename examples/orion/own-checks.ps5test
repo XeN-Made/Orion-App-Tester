@@ -1,0 +1,17 @@
+# ORION's own checks, on the test console. One of them, network-search, looks for file servers
+# on the local network, and that is the PC's real one. What it finds depends on what is switched
+# on there and answers in time, so its result does not count here.
+#
+#   ps5test run <ORION's app folder> examples/orion/own-checks.ps5test
+include console.txt
+
+test Passes its own checks
+start
+write /data/orion/dev-request.txt check - checks
+# The line with the numbers comes last: with it, the report is complete.
+expect file /data/orion/selftest/report.txt contains skipped within 2m
+expect file /data/orion/selftest/report.txt contains PASS data-writable
+expect file /data/orion/selftest/report.txt contains PASS payloads
+expect file /data/orion/selftest/report.txt contains PASS elf-loader
+expect file /data/orion/selftest/report.txt contains PASS library: 2 titles: 2 games
+expect file /data/orion/selftest/report.txt contains PASS memory

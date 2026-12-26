@@ -1,0 +1,213 @@
+# ORION beside a RomM server, which keeps a player's games, saves and save states. The server is
+# played by the test. ORION asks it for its lists 12 seconds after the start.
+#
+# ORION 1.3 fails all but the fourth and the last. The fourth is for the eye: 1.3 says "2 games
+# downloaded" there, although one of them did not come. The last one found a fault in a build
+# after 1.3.
+#
+#   ps5test run <ORION's app folder> examples/orion/romm.ps5test
+include retroarch.txt
+write /data/orion/keys.txt
+    romm_url = http://127.0.0.1:8099
+    romm_token = test-token
+serve 8099 /api/platforms
+    [{"id": 1, "slug": "gba", "fs_slug": "gba", "name": "gba", "rom_count": 2}]
+serve 8099 /api/roms?platform_ids=1
+    {
+      "items": [
+        {"id": 7, "platform_id": 1, "platform_fs_slug": "gba", "name": "Dune",
+         "fs_name": "Dune.gba", "fs_size_bytes": 8},
+        {"id": 8, "platform_id": 1, "platform_fs_slug": "gba", "name": "Reef",
+         "fs_name": "Reef.gba", "fs_size_bytes": 8}
+      ],
+      "total": 2
+    }
+serve 8099 /api/roms/7/content/Dune.gba the game
+serve 8099 /api/roms/8/content/Reef.gba the game
+serve 8099 /api/saves []
+serve 8099 /api/states []
+# A game of the console's own, so that there is a tab for them from the start.
+copy files/game.bin to /mnt/usb0/gba/Amber.gba
+
+test Lists the server's games when it does not give its saves
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Amber.gba", "label": "Amber", "db_name": "gba.lpl"}]}
+serve 8099 /api/saves error 403
+start
+expect request 8099 /api/saves within 30s
+wait 3s
+picture the note
+# Dune is only on the server: Cross brings it and starts it.
+press right, cross
+expect request 8099 /api/roms/7/content/Dune.gba
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /data/orion/romm/games/gba/Dune.gba
+
+test Says that a game starts without its save from the server
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+serve 8099 /api/saves
+    [{"id": 31, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 4,
+      "updated_at": "2099-01-01T00:00:00"}]
+serve 8099 /api/saves/31/content error 500
+start
+expect file /data/orion/romm-saves.tsv contains Dune.srm within 30s
+wait 2s
+press cross
+expect request 8099 /api/saves/31/content
+wait 1s
+picture the card
+expect game PPSA90120 within 20s
+
+test Continues from a state that only the server has
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+serve 8099 /api/states
+    [{"id": 41, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.state", "file_size_bytes": 4,
+      "updated_at": "2099-01-01T00:00:00"}]
+serve 8099 /api/states/41/content a state from another console
+start
+expect file /data/orion/romm-saves.tsv contains Dune.state within 30s
+wait 2s
+# Options, Continue from the last save state (the second row)
+press options
+wait 500ms
+picture the menu
+press down, cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savestates/mGBA/Dune.state.auto is a state from another console
+
+test Counts only the games that came
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Amber.gba", "label": "Amber", "db_name": "gba.lpl"}]}
+serve 8099 /api/roms/7/content/Dune.gba error 500
+start
+expect request 8099 /api/states within 30s
+wait 3s
+# Settings, RomM, Browse RomM games
+press r3
+wait 500ms
+press r1 4 times
+press right
+press down 2 times
+press cross
+wait 1s
+press r2
+wait 500ms
+press cross, down, cross
+wait 300ms
+picture two ticked
+press square
+expect request 8099 /api/roms/8/content
+expect file /data/orion/romm/games/gba/Reef.gba
+expect no file /data/orion/romm/games/gba/Dune.gba
+wait 500ms
+picture one has come
+# The note says "1 of 2 games downloaded", and Activity (L3) why.
+press circle
+wait 500ms
+picture the note
+press l3
+wait 800ms
+picture Activity
+
+test Brings each game once while the first is slow
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Amber.gba", "label": "Amber", "db_name": "gba.lpl"}]}
+serve 8099 /api/roms/7/content/Dune.gba after 8s the game
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press r3
+wait 500ms
+press r1 4 times
+press right
+press down 2 times
+press cross
+wait 1s
+press r2
+wait 500ms
+press cross, down, cross
+press square
+expect request 8099 /api/roms/7/content
+wait 500ms
+picture the second waits
+# Ticking it again takes nothing.
+press cross, square
+wait 500ms
+picture nothing ticked
+expect file /data/orion/romm/games/gba/Dune.gba within 30s
+expect file /data/orion/romm/games/gba/Reef.gba within 30s
+wait 3s
+expect request 8099 /api/roms/7/content once
+expect request 8099 /api/roms/8/content once
+picture both have come
+
+test Keeps a deleted game that the server has
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Amber.gba", "label": "Amber", "db_name": "gba.lpl"}]}
+start
+expect request 8099 /api/states within 30s
+wait 3s
+# Dune is only on the server: there is nothing to remove.
+press right
+press options
+wait 500ms
+press up
+wait 500ms
+picture no Remove
+press circle
+wait 500ms
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/romm/games/gba/Dune.gba
+wait 1s
+close game
+expect app
+wait 3s
+press right
+press options
+wait 500ms
+press up
+wait 500ms
+picture Remove
+press cross
+wait 500ms
+press cross
+wait 500ms
+picture the question
+press right
+hold cross 2500ms
+expect no file /data/orion/romm/games/gba/Dune.gba
+wait 3s
+picture Dune is on the server again
+# The title in focus is looked for from the left end: which one it is after a deletion is not
+# what this test is about.
+press left 3 times
+press right, cross
+expect file /data/orion/romm/games/gba/Dune.gba within 20s
+expect game PPSA90120 within 20s
+
+test Keeps the focus beside a deleted game
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Amber.gba", "label": "Amber", "db_name": "gba.lpl"}]}
+start
+expect request 8099 /api/states within 30s
+wait 3s
+# Amber, the first of three, is deleted. Dune is the next one, and Cross starts it.
+press options
+wait 500ms
+press up
+press cross
+wait 500ms
+press cross
+wait 500ms
+press right
+hold cross 2500ms
+expect no file /mnt/usb0/gba/Amber.gba
+wait 2s
+picture the focus is on Dune
+press cross
+expect request 8099 /api/roms/7/content/Dune.gba

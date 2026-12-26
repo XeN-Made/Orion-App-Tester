@@ -1,0 +1,141 @@
+# Games with a # in their name, several games in one archive, and a folder with a dot in its
+# name. ORION 1.3 fails all but the last, later versions pass.
+#
+#   ps5test run <ORION's app folder> examples/orion/names-and-archives.ps5test
+include retroarch.txt
+
+test Starts games with a hash sign in their name or folder
+copy files/game.bin to /mnt/usb0/gba/Paper Kite #2.gba
+copy files/game.bin to /mnt/usb0/#/Tin Boat.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Paper Kite #2.gba", "label": "Paper Kite 2", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/#/Tin Boat.gba", "label": "Tin Boat", "db_name": "gba.lpl"}
+    ]}
+start
+expect file /data/orion/scan.txt contains titles=5
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Paper Kite #2.gba
+wait 1s
+close game
+expect app
+expect file /data/orion/scan.txt contains titles=5
+press right
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/#/Tin Boat.gba
+
+test Lists every game of an archive
+copy files/game.bin to /mnt/usb0/gba/Set.zip
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Set.zip#Moss.gba", "label": "Moss", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Reef.gba", "label": "Reef", "db_name": "gba.lpl"}
+    ]}
+start
+expect file /data/orion/scan.txt contains titles=6
+press right
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Set.zip#Moss.gba
+
+test Lists every game of an archive on a drive in another port
+unplug /mnt/usb0
+drive /mnt/usb1 64GB free 20GB
+copy files/game.bin to /mnt/usb1/gba/Set.zip
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Set.zip#Moss.gba", "label": "Moss", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Reef.gba", "label": "Reef", "db_name": "gba.lpl"}
+    ]}
+start
+expect file /data/orion/scan.txt contains titles=6
+press right
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb1/gba/Set.zip#Moss.gba
+
+test Deletes an archive with all the games in it
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Set.zip
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Moss.gba", "label": "Moss", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Reef.gba", "label": "Reef", "db_name": "gba.lpl"}
+    ]}
+start
+expect file /data/orion/scan.txt contains titles=7
+# Kiln, beside Dune. Options, Remove... (the last row), Delete the game file...
+press right
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 1s
+picture the question
+press right
+hold cross 2500ms
+expect no file /mnt/usb0/gba/Set.zip
+expect file /mnt/usb0/gba/Dune.gba
+wait 1s
+picture only Dune is left
+
+test Keeps an archive of which only some games are ticked
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Set.zip
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Moss.gba", "label": "Moss", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Set.zip#Reef.gba", "label": "Reef", "db_name": "gba.lpl"}
+    ]}
+start
+expect file /data/orion/scan.txt contains titles=7
+# Options, Select several... (third from below) ticks Dune; then Kiln and Moss.
+press options
+wait 500ms
+press up 3 times
+press cross
+wait 500ms
+press right, cross
+press right, cross
+# Options, Delete... (the sixth row)
+press options
+wait 500ms
+picture three ticked
+press down 5 times
+press cross
+wait 1s
+picture the question
+press right
+hold cross 2500ms
+expect no file /mnt/usb0/gba/Dune.gba
+expect file /mnt/usb0/gba/Set.zip
+wait 1s
+picture the archive stays
+
+test Starts a digital Xbox 360 game from a folder with a dot in its name
+game PPSA50011 PS5X360
+copy files/xbox360-game.bin to /mnt/usb0/xbox360/Mr. Lantern/584109AA/000D0000/FEDCBA9876543210FEDCBA9876543210FEDCBA98
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "01.300.000",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Microsoft - Xbox 360"
+    }
+start
+expect file /data/orion/scan.txt contains titles=5
+press cross
+expect game PPSA50011 with Mr. Lantern/584109AA/000D0000/FEDCBA9876543210FEDCBA9876543210FEDCBA98 within 20s

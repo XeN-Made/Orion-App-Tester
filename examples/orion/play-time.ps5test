@@ -1,0 +1,32 @@
+# The console's own play time. ORION reads it from a file that one of its helpers writes; here the
+# test has put that file in place. ORION 1.3 shows nothing of it.
+#
+#   ps5test run <ORION's app folder> examples/orion/play-time.ps5test
+include console.txt
+copy files/system-playtime.txt to /data/orion/system-playtime.txt
+
+test Shows how long the console says a game was played
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Blue Harbor was played for two hours, on a day that is known: it is in "Continue playing".
+# Ember Valley was played for half an hour, on a day that is not.
+picture Continue playing
+# Options, Details… (the second row)
+press options
+wait 500ms
+press down, cross
+wait 800ms
+press down 12 times
+wait 500ms
+picture two hours
+press circle
+wait 500ms
+press right
+press options
+wait 500ms
+press down, cross
+wait 800ms
+press down 12 times
+wait 500ms
+picture half an hour

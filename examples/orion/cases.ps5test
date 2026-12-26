@@ -1,0 +1,77 @@
+# A game's case, turned round in the Cases view and opened from its menu. ORION 1.3 fails the first
+# test, later versions pass: another game's case is in front there. The second is for the eye.
+#
+#   ps5test run <ORION's app folder> examples/orion/cases.ps5test
+include retroarch.txt
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Fen.gba
+copy files/game.bin to /mnt/usb0/gba/Kiln.gba
+copy files/game.bin to /mnt/usb0/gba/Moss.gba
+copy files/game.bin to /mnt/usb0/gba/Reef.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Fen.gba", "label": "Fen", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Moss.gba", "label": "Moss", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Reef.gba", "label": "Reef", "db_name": "gba.lpl"}
+    ]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "01.300.000",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "sys:Nintendo - Game Boy Advance",
+      "view": "cases"
+    }
+
+test Keeps a case turned round when other games are gone
+start
+expect file /data/orion/scan.txt contains titles=8
+wait 1s
+press right 2 times
+wait 1s
+press down
+wait 1s
+picture Kiln is turned round
+remove /mnt/usb0/gba/Dune.gba
+remove /mnt/usb0/gba/Fen.gba
+# Settings, Emulators, Scan for emulators
+press r3
+wait 500ms
+press r1 3 times
+press right, cross
+expect log emulators scanned again: 1 apps, 3 games
+wait 1s
+press circle 2 times
+wait 1s
+picture Kiln is still turned round
+# Back turns it to the front, and Cross starts it.
+press circle
+wait 1s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Kiln.gba
+
+test Opens a game's case and closes it again
+start
+expect file /data/orion/scan.txt contains titles=8
+wait 1s
+press right 2 times
+wait 1s
+# Options, Open case (the third row)
+press options
+wait 500ms
+press down 2 times
+press cross
+wait 3s
+picture the case is open
+press circle
+wait 2s
+picture the library again
+expect no game for 1s
