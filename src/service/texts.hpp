@@ -11,5 +11,7 @@ namespace tester
 
 std::string_view web_page();   // src/service/page.html
 std::string_view test_guide(); // docs/TESTS.md
+// A file of third_party/fonts that the page uses; empty for any other name.
+std::string_view web_font(std::string_view name);
 
 } // namespace tester

@@ -27,6 +27,23 @@ You can use it in your browser, on the command line, or let an
 [AI agent](docs/AI_AGENTS.md) use it. It can also run the app [like a PS5](docs/HARDWARE.md): with
 the processor slowed to a PS5's speed, and an estimate of how the app would do on a real one.
 
+## Why not just use a console?
+
+You still need one. A console is the only place that shows how your app really runs, and nothing
+should be released without having run there. The tester is for all the times in between:
+
+- **After every change.** Building, copying and starting on a console shows that the app opens. The
+  tester goes through every screen you wrote a test for, the same way each time, and says which one
+  broke.
+- **What is hard to arrange on a console:** a full drive, a drive pulled out in the middle of a copy,
+  a server that answers with an error, another firmware, a console with nothing on it yet.
+- **When something goes wrong:** a picture of the moment, the app's log, what its helpers did, and in
+  which function one of them crashed. And no console to restart after a crash.
+- **Without a console:** for people who help with your app and have none, and for AI agents, which
+  should not be let loose on one.
+
+If your app is small and you try all of it by hand in a minute, a console is enough.
+
 ## Getting started
 
 1. Unpack the ZIP into a folder of its own and double-click `ps5test.exe`. A small window opens, and
@@ -49,7 +66,7 @@ with a current driver that has Vulkan. For Linux, see [below](#linux-and-macos).
 
 | Page | What it is for |
 | --- | --- |
-| Test an app | Runs its tests, checks its package, and shows the results |
+| Test an app | Runs its tests, checks its package, says whether it could harm a console, and shows the results |
 | Try it out | The running app with its picture, a controller to click on, and single steps to try |
 | Write tests | The app's test files. Mistakes are shown while you type. |
 | Reports | The last 30 runs, with pictures and logs |
@@ -76,6 +93,7 @@ ps5test run C:\path\to\PPSA12345 first.ps5test
 | `ps5test ui` | The tester in your browser |
 | `ps5test run <app folder> [tests]...` | Runs test files, or every `*.ps5test` file in a folder. Without any: the quick test |
 | `ps5test check <app folder>` | Looks for things a console would not accept, without running the app |
+| `ps5test safety <app folder>` | Looks for what could harm a console, without running the app. Needs no AnyPS5 |
 | `ps5test open <app folder> [test file]` | Opens the app for you to try by hand, with sound and controller, on a console set up by the first test in the file |
 | `ps5test setup` | Installs AnyPS5, or says what is missing. `--from <folder>` takes the two files of its release from there |
 | `ps5test mcp` | The server for AI agents, which start it themselves |
@@ -104,6 +122,26 @@ run, whatever the tests say. Warnings and notes do not.
 - `param.json`: the title ID, the content ID, the version, the name
 - `icon0.png` that is not 512 x 512, `pic0.dds` without `pic1.dds`, `snd0.at9` over 2 MiB
 - Helper programs that cannot run in the tester, or that use functions it does not have
+
+### Is an app safe?
+
+`ps5test safety`, or *Is it safe?* in the browser, is for apps from people you do not know. It reads
+every program in the app's folder, those with another kind of file's name and those inside other
+programs too, and starts none of them. Every report of a run has the same section.
+
+| Result | What it means |
+| --- | --- |
+| Could damage a console | It names the internal storage as a device, loads code into the kernel, or mounts drives and names the system's folders. Those can leave a console unable to start |
+| Reaches deep into the system | It changes its rights, reads or writes the kernel's memory, reaches into other programs, installs packages, or restarts the console. Many good helpers do some of this. A mistake there, or a firmware it was not made for, is a kernel panic |
+| Nothing risky was found | It seems to do only what every app may |
+
+The payload SDK leaves functions such as `reboot` in every helper, used or not, so the tester follows
+the calls from `main()` on and counts only what they lead to. A program whose names were taken out
+(stripped) cannot be read like that, and the report says so.
+
+**This is no proof, and the tester is no sandbox.** Somebody who means harm can hide it, and nobody
+can know in advance whether a console will crash. An app that runs in the tester runs on your PC with
+your rights: look first, and do not run what you do not trust.
 
 ## What plays the console
 

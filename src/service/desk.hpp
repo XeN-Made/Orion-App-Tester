@@ -80,6 +80,7 @@ class Desk
     // ---- Runs: one at a time ----
     bool run(const RunRequest &request, std::string *error);
     bool check(const std::string &app, std::string *error);
+    bool safety(const std::string &app, std::string *error); // leaves a report
     bool open_by_hand(const std::string &app, std::string *error);
     bool install(std::string *error);
     void stop();
@@ -107,7 +108,7 @@ class Desk
     struct Job
     {
         int id = 0;
-        std::string kind; // "run", "check", "open", "setup"
+        std::string kind; // "run", "check", "safety", "open", "setup"
         std::string title;
         std::string report; // its ID
         Process process;

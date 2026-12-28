@@ -25,11 +25,12 @@ clean() {
 }
 
 fill() { # <folder>
-    mkdir -p "$1/docs" "$1/examples" "$1/third_party/stb"
+    mkdir -p "$1/docs" "$1/examples" "$1/third_party/stb" "$1/third_party/fonts"
     cp README.md LICENSE THIRD_PARTY_NOTICES.md "$1/"
     cp docs/TESTS.md docs/HARDWARE.md docs/AI_AGENTS.md "$1/docs/"
     cp -r examples/basics "$1/examples/"
     cp third_party/stb/LICENSE "$1/third_party/stb/"
+    cp third_party/fonts/*-LICENSE.txt "$1/third_party/fonts/"
 }
 
 name=ps5test-$version-linux-x64

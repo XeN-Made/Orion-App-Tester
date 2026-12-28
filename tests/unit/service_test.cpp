@@ -368,6 +368,8 @@ TEST(lets_an_agent_test_an_app)
     // Now it has tests of its own, and these are what is run.
     CHECK_CONTAINS(agent.say("run_tests", R"({"app": "TEST00001"})"), "passed  Counts up");
     CHECK_CONTAINS(agent.say("check_app", R"({"app": "TEST00001"})"), "Test App");
+    CHECK_CONTAINS(agent.say("safety_check", R"({"app": "TEST00001"})"),
+                   "On a console: Nothing risky was found");
 }
 
 TEST(lets_an_agent_use_an_app)
@@ -402,6 +404,8 @@ TEST(serves_the_page_only_to_who_has_the_key)
     }
     CHECK_CONTAINS(page.ask("GET", page.base), "<title>PS5 App Tester</title>");
     CHECK_CONTAINS(page.ask("GET", page.base), "frame-ancestors 'none'");
+    CHECK_CONTAINS(page.ask("GET", page.base + "fonts/Inter-Regular.ttf"), "font/ttf");
+    CHECK_CONTAINS(page.ask("GET", page.base + "fonts/none.ttf"), "HTTP/1.1 404");
     CHECK_CONTAINS(page.ask("GET", page.base + "guide"), "# Writing tests");
     CHECK_CONTAINS(page.ask("GET", page.base + "api/state"), "\"version\"");
     CHECK_CONTAINS(page.ask("GET", page.base + "api/none"), "HTTP/1.1 404");

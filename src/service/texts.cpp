@@ -20,6 +20,9 @@
 
 TESTER_FILE(tester_web_page, "src/service/page.html");
 TESTER_FILE(tester_test_guide, "docs/TESTS.md");
+TESTER_FILE(tester_inter, "third_party/fonts/Inter-Regular.ttf");
+TESTER_FILE(tester_inter_bold, "third_party/fonts/Inter-SemiBold.ttf");
+TESTER_FILE(tester_montserrat, "third_party/fonts/Montserrat-Medium.ttf");
 
 namespace tester
 {
@@ -32,6 +35,19 @@ std::string_view web_page()
 std::string_view test_guide()
 {
     return {tester_test_guide, static_cast<std::size_t>(tester_test_guide_end - tester_test_guide)};
+}
+
+std::string_view web_font(std::string_view name)
+{
+    if (name == "Inter-Regular.ttf")
+        return {tester_inter, static_cast<std::size_t>(tester_inter_end - tester_inter)};
+    if (name == "Inter-SemiBold.ttf")
+        return {tester_inter_bold,
+                static_cast<std::size_t>(tester_inter_bold_end - tester_inter_bold)};
+    if (name == "Montserrat-Medium.ttf")
+        return {tester_montserrat,
+                static_cast<std::size_t>(tester_montserrat_end - tester_montserrat)};
+    return {};
 }
 
 } // namespace tester

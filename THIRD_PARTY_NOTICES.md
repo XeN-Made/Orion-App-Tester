@@ -5,6 +5,8 @@
 | What | Where | Licence |
 | --- | --- | --- |
 | stb_image 2.30 and stb_image_write 1.16, by Sean Barrett and others (<https://github.com/nothings/stb>) | `third_party/stb` | Public domain, or MIT: `third_party/stb/LICENSE` |
+| Inter, by The Inter Project Authors (<https://github.com/rsms/inter>), on the web page | `third_party/fonts` | SIL Open Font License 1.1: `Inter-LICENSE.txt` |
+| Montserrat, by The Montserrat Project Authors (<https://github.com/JulietaUla/Montserrat>), on the web page | `third_party/fonts` | SIL Open Font License 1.1: `Montserrat-LICENSE.txt` |
 
 The JSON reader and SHA-256 in `src/base` come from ORION Media Center, by the same author and
 under the same licence as this project.

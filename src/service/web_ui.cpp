@@ -192,6 +192,7 @@ class Server
                              "Connection: close\r\nCache-Control: no-store\r\n"
                              "Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"
                              "Content-Security-Policy: default-src 'none'; img-src 'self' blob:; "
+                             "font-src 'self'; "
                              "style-src 'unsafe-inline'; frame-ancestors 'none'%s\r\n\r\n",
                              answer.status, answer.status == 200 ? "OK" : "Error",
                              answer.type.c_str(), answer.body.size(),
@@ -211,6 +212,9 @@ class Server
         std::string error;
         if (path.empty())
             return {200, "text/html; charset=utf-8", std::string(web_page())};
+        if (path.starts_with("fonts/"))
+            if (const std::string_view font = web_font(path.substr(6)); !font.empty())
+                return {200, "font/ttf", std::string(font)};
         if (path == "guide")
             return {200, "text/plain; charset=utf-8", std::string(test_guide())};
         if (path == "api/state")
@@ -306,6 +310,8 @@ class Server
         }
         else if (path == "api/check")
             good = desk_.check(text("app"), &error);
+        else if (path == "api/safety")
+            good = desk_.safety(text("app"), &error);
         else if (path == "api/open")
             good = desk_.open_by_hand(text("app"), &error);
         else if (path == "api/setup")

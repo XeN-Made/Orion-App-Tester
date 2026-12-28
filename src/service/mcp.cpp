@@ -38,6 +38,7 @@ constexpr const char *kTools = R"json([
 {"name": "install_anyps5", "description": "Downloads AnyPS5 (about 136 MB, a separate GPL-2.0 program) from its release page on GitHub and installs it for the tester. Only needed when `status` says it is not ready. Ask the user before you call this.", "inputSchema": {"type": "object", "properties": {}}},
 {"name": "test_language", "description": "The guide to test files: every step a test can do and everything it can expect. Read it before you write a test or use app_do.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": true}},
 {"name": "check_app", "description": "Looks at an app's folder for what a console would not accept (signing, param.json, icons, imports), without running it.", "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "Title ID of an app the tester knows, or the whole path of its folder (with eboot.bin and sce_sys)"}}, "required": ["app"]}},
+{"name": "safety_check", "description": "Reads every program in an app's folder, without running anything, for what could harm a console or crash it (kernel memory, raw drives, system folders, restarts, installs, hidden programs, web addresses). Use it before you run an app whose maker the user does not know: a run in this tester is not a sandbox. It finds what is there to be seen and is no proof.", "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "Title ID of an app the tester knows, or the whole path of its folder"}}, "required": ["app"]}},
 {"name": "run_tests", "description": "Runs tests and gives the results: what failed, at which line and why, how fast the app was, and the files of the report. Without tests or text it runs the app's own tests, or three quick ones when it has none. The first run of an app takes longer because it is converted. When the run is not over after `wait` seconds you get how far it is; call run_status then.", "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "Title ID or the whole path of the app's folder"}, "tests": {"type": "array", "items": {"type": "string"}, "description": "Whole paths of test files or of folders with them"}, "text": {"type": "string", "description": "Tests as text, in place of files"}, "only": {"type": "string", "description": "Only tests with this in their name"}, "hardware": {"type": "string", "enum": ["pc", "ps5", "ps5-slim", "ps5-pro"], "description": "A console (the first PS5, the Slim or the Pro): slow the processor down to its speed and estimate how the app would do on one. pc: as fast as this PC is."}, "at_once": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Tests at the same time; 1 when the hardware is a console"}, "accept_pictures": {"type": "boolean", "description": "Keep this run's pictures as the ones to compare with"}, "wait": {"type": "integer", "minimum": 0, "maximum": 600, "description": "Seconds to wait for the end; 45 if not given"}}, "required": ["app"]}},
 {"name": "run_status", "description": "How the run is doing, or how it went.", "inputSchema": {"type": "object", "properties": {"wait": {"type": "integer", "minimum": 0, "maximum": 600, "description": "Seconds to wait for the end; 45 if not given"}}}},
 {"name": "stop_run", "description": "Ends the run that is going on.", "inputSchema": {"type": "object", "properties": {}}},
@@ -149,6 +150,12 @@ class Agents
         else if (name == "check_app")
         {
             if (!desk_.check(app, error))
+                return false;
+            return run_so_far(with, parts);
+        }
+        else if (name == "safety_check")
+        {
+            if (!desk_.safety(app, error))
                 return false;
             return run_so_far(with, parts);
         }
@@ -266,7 +273,9 @@ class Agents
              : job["stopped"].bool_or(false)
                  ? "stopped"
                  : "ended with exit code " + format("%.0f", job["exitCode"].number_or(0)) +
-                       " (0 passed, 1 failed, 2 could not run)") +
+                       (job["kind"].string_or("") == "safety"
+                            ? " (0 nothing risky found, 1 something found, 2 could not look)"
+                            : " (0 passed, 1 failed, 2 could not run)")) +
             "\n";
         const json::Value &results = job["results"];
         const std::size_t lines = job["lines"].size();
@@ -276,6 +285,22 @@ class Agents
         if (!results.is_object())
             return out;
         out += "Report: " + job["report"].string_or("") + "\n";
+        const json::Value &safety = results["safety"];
+        const bool only = results["onlySafety"].bool_or(false);
+        if (safety.is_object())
+            out += "On a console: " + safety["headline"].string_or("") + ". " +
+                   (only ? safety["advice"].string_or("") + "\n" + safety["limits"].string_or("")
+                         : std::string("safety_check says how.")) +
+                   "\n";
+        for (const json::Value &finding : safety["findings"].elements())
+        {
+            if (!only)
+                break;
+            out += "\n" + finding["risk"].string_or("") + ": " + finding["title"].string_or("") +
+                   " - " + finding["detail"].string_or("") + "\n";
+            for (const json::Value &where : finding["where"].elements())
+                out += "  in " + where.string_or("") + "\n";
+        }
         for (const json::Value &finding : results["package"].elements())
             if (const std::string weight = finding["weight"].string_or(""); weight != "note")
                 out += "Package " + weight + ": " + finding["title"].string_or("") + " - " +

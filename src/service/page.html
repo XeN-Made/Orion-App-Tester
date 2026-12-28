@@ -5,102 +5,217 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PS5 App Tester</title>
 <style>
+@font-face { font-family: Inter; font-weight: 400; src: url(fonts/Inter-Regular.ttf); font-display: swap; }
+@font-face { font-family: Inter; font-weight: 600; src: url(fonts/Inter-SemiBold.ttf); font-display: swap; }
+@font-face { font-family: Montserrat; font-weight: 500; src: url(fonts/Montserrat-Medium.ttf); font-display: swap; }
 :root {
   color-scheme: light dark;
-  --page: #f6f7f9; --card: #ffffff; --line: #dfe3e8; --text: #171b21; --soft: #5a6472; --accent: #0a5bd3; --on-accent: #ffffff;
-  --good: #14743c; --good-back: #e3f4e9; --bad: #b3261e; --bad-back: #fce9e7; --warn: #8a5300; --warn-back: #fdf0da;
+  --page: #eef0f5; --side: #e4e7ef; --card: #ffffff; --well: #f3f5f9; --line: #d9dee8; --edge: #c3cad8; --text: #141823; --soft: #566076;
+  --accent: #3459e6; --accent-up: #4469f5; --tint: #e6ebff; --link: #2a4bcb;
+  --good: #11703a; --good-back: #ddf3e5; --bad: #b3261e; --bad-back: #fce6e4; --warn: #855000; --warn-back: #fcedd2;
+  --shadow: 0 1px 2px rgb(20 30 60 / .06), 0 8px 24px rgb(20 30 60 / .06); --key: 0 1px 0 #ffffff inset, 0 2px 0 var(--edge);
+  --plate: #ffffff; --far: #dfe4ee; --plate-line: #9aa4b8; --core: #232936;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #101318; --card: #191d24; --line: #2c323c; --text: #e8ebf0; --soft: #9aa5b4; --accent: #7fb0ff; --on-accent: #0b1524;
-    --good: #6fd598; --good-back: #14301f; --bad: #ff9a91; --bad-back: #3b1a18; --warn: #f3c06b; --warn-back: #35270f;
+    --page: #0c0e14; --side: #11141c; --card: #171b25; --well: #0f121a; --line: #262c3a; --edge: #3a4256; --text: #eceff6; --soft: #9ba5ba;
+    --accent: #3f63f0; --accent-up: #5376ff; --tint: #1c2647; --link: #a3b7ff;
+    --good: #74dc9e; --good-back: #12301f; --bad: #ffa097; --bad-back: #3a1a19; --warn: #f4c372; --warn-back: #35280f;
+    --shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 10px 30px rgb(0 0 0 / .25); --key: 0 1px 0 rgb(255 255 255 / .07) inset, 0 2px 0 #06070b;
+    --plate: #f4f6fb; --far: #bcc4d6; --plate-line: #eef1f7; --core: #05070c;
   }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
-header { background: var(--card); border-bottom: 1px solid var(--line); }
-header > div, main { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-header h1 { font-size: 18px; margin: 0; padding: 16px 0 4px; }
-nav { display: flex; gap: 4px; overflow-x: auto; }
-nav button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--soft); padding: 10px 12px; white-space: nowrap; }
-nav button[aria-selected=true] { color: var(--text); border-color: var(--accent); font-weight: 600; }
-main { padding-top: 28px; padding-bottom: 80px; }
-h2 { font-size: 24px; margin: 0 0 6px; line-height: 1.25; }
-h3 { font-size: 16px; margin: 0 0 10px; }
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.55 Inter, system-ui, sans-serif; display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+h1, h2 { font-family: Montserrat, Inter, sans-serif; font-weight: 500; letter-spacing: -.01em; }
+
+header { background: var(--side); border-right: 1px solid var(--line); padding: 24px 14px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 26px; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; }
+.brand svg { width: 34px; height: 34px; flex: none; }
+.brand h1 { font-size: 17px; line-height: 1.2; margin: 0; }
+nav { display: grid; gap: 4px; }
+nav button { justify-content: flex-start; background: none; border-color: transparent; box-shadow: none; color: var(--soft); width: 100%; }
+nav button:hover:not(:disabled) { background: var(--card); border-color: transparent; color: var(--text); }
+nav button[aria-selected=true] { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+nav button[aria-selected=true] svg { color: var(--link); }
+#side-state { margin-top: auto; padding: 0 10px; font-size: 13px; line-height: 1.5; color: var(--soft); }
+
+main { max-width: 1060px; width: 100%; margin: 0 auto; padding: 34px 36px 80px; }
+.title { font-size: 28px; line-height: 1.2; margin: 0 0 20px; }
+h2 { font-size: 21px; margin: 0 0 8px; line-height: 1.3; }
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
 p { margin: 0 0 14px; max-width: 72ch; }
 p.small { max-width: 100ch; overflow-wrap: anywhere; }
+a { color: var(--link); }
 .soft { color: var(--soft); }
-.small { font-size: 14px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 0 0 16px; }
+.small { font-size: 13.5px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 0 0 18px; box-shadow: var(--shadow); }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .grow { flex: 1 1 240px; min-width: 0; }
-.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-@media (max-width: 800px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+
 button, select, input, textarea { font: inherit; color: inherit; }
-button { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; min-height: 40px; }
-button:hover:not(:disabled) { border-color: var(--accent); }
-button:disabled { opacity: .5; cursor: default; }
-button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-button.link { background: none; border: 0; padding: 4px; min-height: 0; text-decoration: underline; color: var(--soft); }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-input[type=text], input[type=number], select, textarea { width: 100%; background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 40px; }
-label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 4px; }
-.field { margin: 0 0 18px; max-width: 520px; }
-.field .soft { font-size: 14px; margin: 4px 0 0; }
-textarea, pre, code { font: 13px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; }
-textarea { min-height: 320px; resize: vertical; tab-size: 4; white-space: pre; }
-pre { background: var(--page); border-radius: 8px; padding: 12px 14px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 380px; overflow-y: auto; }
-.tag { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 99px; white-space: nowrap; background: var(--page); color: var(--soft); }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 8px 16px; font-weight: 600; font-size: 14.5px; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 11px; box-shadow: var(--key); transition: background .15s, border-color .15s, transform .08s, box-shadow .08s; }
+button:hover:not(:disabled) { border-color: var(--accent-up); background: var(--tint); }
+button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+button.main { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 1px 0 rgb(255 255 255 / .25) inset, 0 2px 0 #21389a; }
+button.main:hover:not(:disabled) { background: var(--accent-up); }
+button.link { background: none; border-color: transparent; box-shadow: none; color: var(--soft); padding: 6px 10px; min-height: 36px; font-weight: 400; }
+button.link:hover:not(:disabled) { color: var(--text); background: var(--well); border-color: transparent; }
+:focus-visible { outline: 3px solid var(--accent-up); outline-offset: 2px; }
+input[type=text], input[type=number], select, textarea { width: 100%; background: var(--well); border: 1px solid var(--line); border-radius: 11px; padding: 8px 13px; min-height: 42px; }
+input:hover, select:hover, textarea:hover { border-color: var(--edge); }
+select { appearance: none; padding-right: 38px; background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(-45deg, transparent 50%, var(--soft) 50%); background-size: 6px 6px; background-position: right 20px center, right 14px center; background-repeat: no-repeat; }
+option { background: var(--card); color: var(--text); }
+label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 6px; }
+.field { margin: 0 0 20px; max-width: 520px; }
+.field .soft { font-size: 13.5px; margin: 6px 0 0; }
+textarea, pre, code { font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+textarea { min-height: 340px; resize: vertical; tab-size: 4; white-space: pre; padding: 12px 14px; }
+pre { background: var(--well); border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 380px; overflow-y: auto; }
+code { background: var(--well); padding: 2px 6px; border-radius: 6px; }
+summary { cursor: pointer; color: var(--soft); }
+
+.tag { display: inline-block; font-size: 13px; font-weight: 600; padding: 3px 11px; border-radius: 99px; white-space: nowrap; background: var(--well); color: var(--soft); }
 .tag.good { background: var(--good-back); color: var(--good); }
 .tag.bad { background: var(--bad-back); color: var(--bad); }
 .tag.close { background: var(--warn-back); color: var(--warn); }
-.notice { background: var(--bad-back); color: var(--bad); border-radius: 8px; padding: 12px 14px; margin: 0 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.line { display: flex; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+.tag.busy::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-up); margin-right: 8px; animation: beat 1.2s ease-in-out infinite; }
+@keyframes beat { 50% { opacity: .25; } }
+.notice { background: var(--bad-back); color: var(--bad); border-radius: 11px; padding: 12px 15px; margin: 0 0 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.line { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line); }
 .line:first-child { border-top: 0; }
+.line > .tag { min-width: 72px; text-align: center; }
 .line .name { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.line .more { font-weight: 400; font-size: 14px; color: var(--soft); white-space: pre-wrap; }
-.choice { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font-weight: 400; font-size: 16px; cursor: pointer; margin: 0; }
-.choice:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.choice input { margin-top: 5px; accent-color: var(--accent); }
-.choice span { display: block; }
-#screen { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; display: block; object-fit: contain; }
-.pad { display: flex; gap: 6px; flex-wrap: wrap; }
-.pad button { min-width: 46px; padding: 6px 10px; }
+.line .more { font-weight: 400; font-size: 13.5px; color: var(--soft); white-space: pre-wrap; }
+.line > .soft { white-space: nowrap; }
+.figures { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 8px 0 2px; font-weight: 400; }
+.figures div { font-size: 13px; color: var(--soft); min-width: 92px; }
+.figures b { display: block; font-size: 17px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.figures i { display: block; height: 4px; border-radius: 4px; background: var(--line); margin-top: 5px; overflow: hidden; }
+.figures i::before { content: ""; display: block; height: 100%; width: var(--part); background: var(--accent-up); border-radius: 4px; }
+
+.machines { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.machine { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0; padding: 18px 12px 16px; border: 1px solid var(--line); border-radius: 15px; background: var(--well); cursor: pointer; font-weight: 400; transition: border-color .15s, background .15s; }
+.machine:hover { border-color: var(--edge); }
+.machine input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.machine:has(input:checked) { border-color: var(--accent-up); box-shadow: inset 0 0 0 1px var(--accent-up); background: var(--tint); }
+.machine:has(input:focus-visible) { outline: 3px solid var(--accent-up); outline-offset: 2px; }
+.machine svg { width: 100%; height: 136px; margin-bottom: 14px; }
+.machine strong { font-size: 15.5px; font-weight: 600; }
+.machine span { font-size: 13px; line-height: 1.45; color: var(--soft); }
+.plate { fill: var(--plate); stroke: var(--plate-line); stroke-width: 1.2; stroke-linejoin: round; }
+.core { fill: var(--core); stroke: var(--plate-line); stroke-width: .8; stroke-linejoin: round; }
+.far { fill: var(--far); stroke: var(--plate-line); stroke-width: .8; stroke-linejoin: round; }
+.shade { fill: url(#shade); }
+.gap { fill: none; stroke: var(--core); stroke-linecap: butt; }
+.lamp { fill: none; stroke: #6f93ff; stroke-width: 2.2; stroke-linecap: round; }
+
+#screen { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; display: block; object-fit: contain; }
+#screen:not([src]) { visibility: hidden; }
+.glass { background: #05060a; border-radius: 14px; padding: 6px; border: 1px solid var(--edge); }
+.pad { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; justify-items: center; }
+.pad button { padding: 0; width: 46px; min-height: 46px; }
+.cross { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 3px; }
+.cross button:nth-child(1) { grid-area: 1 / 2; } .cross button:nth-child(2) { grid-area: 2 / 1; } .cross button:nth-child(3) { grid-area: 2 / 3; } .cross button:nth-child(4) { grid-area: 3 / 2; }
+.cross.face button { border-radius: 50%; }
+.shoulders { display: flex; gap: 6px; }
+.pad .wide { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.pad .wide button { width: auto; padding: 0 14px; }
 .files { max-height: 340px; overflow-y: auto; }
-.files button { display: flex; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; justify-content: space-between; gap: 10px; }
-.files button:first-child { border-top: 0; }
-.files button[aria-current=true] { background: var(--page); font-weight: 600; }
-dialog { width: min(640px, 92vw); border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); padding: 22px; }
-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.files button { width: 100%; justify-content: flex-start; text-align: left; border-color: transparent; box-shadow: none; background: none; font-weight: 400; }
+.files button > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.files button[aria-current=true] { background: var(--tint); font-weight: 600; }
+.copy { position: relative; margin: 0 0 22px; }
+.copy pre { padding-right: 104px; }
+.copy button { position: absolute; top: 6px; right: 6px; min-height: 32px; padding: 3px 11px; font-size: 13px; border-radius: 8px; }
+dialog { width: min(640px, 92vw); border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--text); padding: 24px; box-shadow: 0 30px 80px rgb(0 0 0 / .4); }
+dialog::backdrop { background: rgb(5 7 12 / .6); }
+
+@media (max-width: 900px) {
+  body { display: block; }
+  header { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 14px 14px 10px; gap: 12px; }
+  nav { display: flex; overflow-x: auto; }
+  nav button { width: auto; flex: none; }
+  #side-state { display: none; }
+  main { padding: 22px 16px 60px; }
+  .two, #tests-both { grid-template-columns: minmax(0, 1fr) !important; }
+  .machines { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { padding: 18px; }
+  .line { flex-wrap: wrap; gap: 8px 12px; }
+  .line .name { order: 1; flex: 1 1 100%; }
+  .tag { white-space: normal; border-radius: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<header><div>
-  <h1>PS5 App Tester</h1>
-  <nav role="tablist" aria-label="Sections">
-    <button role="tab" data-tab="run">Test an app</button>
-    <button role="tab" data-tab="live">Try it out</button>
-    <button role="tab" data-tab="tests">Write tests</button>
-    <button role="tab" data-tab="reports">Reports</button>
-    <button role="tab" data-tab="settings">Settings</button>
-    <button role="tab" data-tab="agents">AI agents</button>
-  </nav>
-</div></header>
-<main>
-  <div id="notice" class="notice" role="alert" hidden></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-run" viewBox="0 0 24 24"><path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11.6-7.2a.8.8 0 0 0 0-1.4L8.2 4.100A.8.8 0 0 0 7 4.800z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.500h6L10 21l9-11h-6.500z"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.3 3.300l1 4.200a2.7 2.7 0 0 1-4.8 2.200L15.5 15h-7L7 16.700a2.7 2.7 0 0 1-4.8-2.200l1-4.200A4.5 4.5 0 0 1 7.5 7zM8 9.500v3M6.5 11h3M15.5 10v.01M17.5 12v.01"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.500a2.1 2.1 0 0 0-3-3L5 17zM14.5 7.500l3 3"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M6 3h8l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M8.5 17v-3M12 17v-5M15.5 17v-2"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3.5"/><path d="M12 8V4.500M9 13v1.500M15 13v1.500M1.5 12.500v2.500M22.5 12.500v2.5"/><circle cx="12" cy="3.5" r="1"/></symbol>
+  <symbol id="i-get" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M4.5 20h15"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.500c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.500V6zM8.8 12l2.3 2.3 4.2-4.5"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><path d="M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4M14 4h6v6M20 4l-9 9"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.500A1.5 1.5 0 0 1 5.5 7H8l1.5-2.500h5L16 7h2.500A1.5 1.5 0 0 1 20 8.500v9a1.5 1.5 0 0 1-1.5 1.500h-13A1.5 1.5 0 0 1 4 17.500z"/><circle cx="12" cy="13" r="3.3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 18V6.500A1.5 1.5 0 0 1 5 5h4.500l2 2.500H19A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.500H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 12.500l4.5 4.500L19 7.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5.5 15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v.5"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
+  <symbol id="i-square" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="1"/></symbol>
+  <symbol id="i-triangle" viewBox="0 0 24 24"><path d="M12 5l7.5 13h-15z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <!-- Our own drawings of the machines, seen from the side, standing. -->
+  <symbol id="m-pc" viewBox="0 0 120 120"><rect class="plate" x="10" y="30" width="66" height="45" rx="5"/><rect class="core" x="14.5" y="34.5" width="57" height="36" rx="2"/><path class="lamp" d="M22 58l9-9 8 6 11-12"/><path class="plate" d="M36 75h14l2 12H34z"/><rect class="plate" x="27" y="87" width="32" height="5" rx="2.5"/><rect class="plate" x="82" y="22" width="29" height="70" rx="5"/><rect class="core" x="87" y="28" width="19" height="33" rx="3"/><path class="lamp" d="M91 70h11"/><path class="gap" stroke-width="1.5" d="M91 78h11M91 83h11"/></symbol>
+  <symbol id="m-ps5" viewBox="0 0 120 120"><ellipse class="core" cx="61" cy="110" rx="30" ry="4"/><path class="far" d="M83 13c5.5-.6 9.5-2 12.5-4 2-1.3 3.7-.4 3.9 2 1.6 32-.4 64-5.2 94-.4 2.6-2 4-4.6 4H78c4-32 6-64 5-96z"/><path class="core" d="M66 14l17 2c1.5 31 0 62-4.5 91H62z"/><path class="lamp" d="M79.5 21c.8 27-.6 54-4.2 80"/><path class="plate" d="M30 3c-3-.8-5 .8-4.9 3.6 1.6 33 1.7 66 .3 98.4-.1 2.8 1.6 4.5 4.4 4.500h36c2.9 0 4.7-1.6 5-4.5 3.2-30 4.3-58 3.7-85 0-3.4-1.6-5.5-4.8-6.300C55 10.3 43 7 30 3z"/><path class="shade" d="M30 3c-3-.8-5 .8-4.9 3.6 1.6 33 1.7 66 .3 98.4-.1 2.8 1.6 4.5 4.4 4.500h36c2.9 0 4.7-1.6 5-4.5 3.2-30 4.3-58 3.7-85 0-3.4-1.6-5.5-4.8-6.300C55 10.3 43 7 30 3z"/></symbol>
+  <symbol id="m-ps5-slim" viewBox="0 0 120 120"><ellipse class="core" cx="61" cy="109.5" rx="26" ry="4"/><path class="far" d="M79 28c4.5-.6 7.5-1.7 10-3.3 1.8-1.2 3.3-.4 3.4 1.7 1.2 27-.4 53-4.3 78.5-.4 2.5-1.8 3.8-4.2 3.800H75c3.3-27 4.8-54 4-80.700z"/><path class="core" d="M64 29l15.5 1.500c1.3 26 0 52-3.8 76.500H60z"/><path class="lamp" d="M76 35c.6 22-.5 45-3.4 67"/><path class="plate" d="M36 18c-2.7-.7-4.4.8-4.3 3.3 1.3 28 1.3 56 .2 83.7-.1 2.6 1.3 4.2 3.9 4.200h29c2.6 0 4.2-1.5 4.5-4.1 2.6-25 3.5-48 3-70.5-.1-3-1.5-4.9-4.3-5.600C57 26 47 22 36 18z"/><path class="shade" d="M36 18c-2.7-.7-4.4.8-4.3 3.3 1.3 28 1.3 56 .2 83.7-.1 2.6 1.3 4.2 3.9 4.200h29c2.6 0 4.2-1.5 4.5-4.1 2.6-25 3.5-48 3-70.5-.1-3-1.5-4.9-4.3-5.600C57 26 47 22 36 18z"/><path class="gap" stroke-width="2.4" d="M32.5 74 72.5 63"/><path class="gap" stroke-width="2" d="M77.8 62l14.5-3"/></symbol>
+  <symbol id="m-ps5-pro" viewBox="0 0 120 120"><ellipse class="core" cx="61" cy="110" rx="30" ry="4"/><path class="far" d="M83 13c5.5-.6 9.5-2 12.5-4 2-1.3 3.7-.4 3.9 2 1.6 32-.4 64-5.2 94-.4 2.6-2 4-4.6 4H78c4-32 6-64 5-96z"/><path class="core" d="M66 14l17 2c1.5 31 0 62-4.5 91H62z"/><path class="lamp" d="M79.5 21c.8 27-.6 54-4.2 80"/><path class="plate" d="M30 3c-3-.8-5 .8-4.9 3.6 1.6 33 1.7 66 .3 98.4-.1 2.8 1.6 4.5 4.4 4.500h36c2.9 0 4.7-1.6 5-4.5 3.2-30 4.3-58 3.7-85 0-3.4-1.6-5.5-4.8-6.300C55 10.3 43 7 30 3z"/><path class="shade" d="M30 3c-3-.8-5 .8-4.9 3.6 1.6 33 1.7 66 .3 98.4-.1 2.8 1.6 4.5 4.4 4.500h36c2.9 0 4.7-1.6 5-4.5 3.2-30 4.3-58 3.7-85 0-3.4-1.6-5.5-4.8-6.300C55 10.3 43 7 30 3z"/><path class="gap" stroke-width="3.8" d="M26.4 62 74.5 50M26.4 72 74 60M26.4 82 73.2 70"/><path class="gap" stroke-width="3" d="M83.2 48l16.5-4M83 57.500l16.5-4M82.5 67l16-4"/></symbol>
+  <linearGradient id="shade" x1="0" x2="1"><stop offset="0" stop-color="#1b2440" stop-opacity=".2"/><stop offset=".35" stop-color="#1b2440" stop-opacity="0"/><stop offset="1" stop-color="#1b2440" stop-opacity=".12"/></linearGradient>
+</defs></svg>
 
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#3f63f0"/><path d="M12 28V12h9.500a5.5 5.5 0 0 1 0 11H17" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="m22 28 3 3 6-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>PS5 App Tester</h1>
+  </div>
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" data-tab="run"><svg class="i"><use href="#i-run"/></svg>Test an app</button>
+    <button role="tab" data-tab="live"><svg class="i"><use href="#i-pad"/></svg>Try it out</button>
+    <button role="tab" data-tab="tests"><svg class="i"><use href="#i-edit"/></svg>Write tests</button>
+    <button role="tab" data-tab="reports"><svg class="i"><use href="#i-chart"/></svg>Reports</button>
+    <button role="tab" data-tab="settings"><svg class="i"><use href="#i-set"/></svg>Settings</button>
+    <button role="tab" data-tab="agents"><svg class="i"><use href="#i-agent"/></svg>AI agents</button>
+  </nav>
+  <div id="side-state"></div>
+</header>
+<main>
+  <h2 class="title" id="title"></h2>
+  <div id="notice" class="notice" role="alert" hidden></div>
   <section class="card" id="engine" hidden>
     <h2>First, install AnyPS5</h2>
     <p>The tester uses AnyPS5, a separate free program (GPL-2.0), to turn a PS5 app into one for this PC. It comes from its own page on GitHub and is checked before it is installed.</p>
-    <div class="row"><button class="main" id="install">Download and install</button><span class="soft small" id="engine-size"></span></div>
+    <div class="row"><button class="main" id="install"><svg class="i"><use href="#i-get"/></svg>Download and install</button><span class="soft small" id="engine-size"></span></div>
   </section>
 
   <div id="picker" class="card">
     <label for="app">App</label>
     <div class="row">
       <div class="grow"><select id="app"></select></div>
-      <button id="add">Add an app…</button>
+      <button id="add"><svg class="i"><use href="#i-add"/></svg>Add an app…</button>
       <button id="forget" class="link">Take off the list</button>
     </div>
     <p class="soft small" id="app-about" style="margin:8px 0 0"></p>
@@ -108,22 +223,22 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 
   <section data-page="run">
     <div class="card">
-      <div class="two" role="radiogroup" aria-label="Hardware">
-        <label class="choice"><input type="radio" name="hardware" value="pc"><span><strong>This PC</strong><span class="soft small">As fast as it can. For finding out whether the app works.</span></span></label>
-        <label class="choice"><input type="radio" name="hardware" value="ps5"><span style="flex:1"><strong>Like a PS5</strong><span class="soft small" id="ps5-about"></span></span></label>
-      </div>
-      <div class="row" id="model-row" style="margin-top:14px" hidden><label for="model" style="margin:0">Model</label><select id="model" style="width:auto"></select><span class="soft small grow" id="model-about"></span></div>
-      <p class="soft small" id="ps5-warning" style="margin:12px 0 0" hidden></p>
-      <div class="row" style="margin-top:18px">
-        <button class="main" id="run">Run the tests</button>
-        <button id="quick">Quick test</button>
-        <button id="check">Check the package</button>
-        <button id="open">Open the app here</button>
+      <h3>Test it as if it ran on</h3>
+      <div class="machines" role="radiogroup" aria-label="Hardware" id="machines"></div>
+      <p class="soft small" id="machine-about" style="margin:14px 0 0"></p>
+      <p class="soft small" id="ps5-warning" style="margin:4px 0 0" hidden></p>
+      <div class="row" style="margin-top:20px">
+        <button class="main" id="run"><svg class="i"><use href="#i-run"/></svg>Run the tests</button>
+        <button id="quick"><svg class="i"><use href="#i-bolt"/></svg>Quick test</button>
+        <button id="check"><svg class="i"><use href="#i-check"/></svg>Check the package</button>
+        <button id="safety"><svg class="i"><use href="#i-check"/></svg>Is it safe?</button>
+        <button id="open"><svg class="i"><use href="#i-window"/></svg>Open the app here</button>
       </div>
       <p class="soft small" id="run-about" style="margin:12px 0 0"></p>
+      <p class="soft small" style="margin:4px 0 0">An app from somebody you don't know? Press <strong>Is it safe?</strong> before anything else. It reads the app without starting it. An app that runs here runs on this PC with your rights.</p>
     </div>
     <div class="card" id="job" hidden>
-      <div class="row"><h3 class="grow" id="job-title" style="margin:0"></h3><span id="job-state" class="tag" role="status"></span><button id="stop">Stop</button></div>
+      <div class="row"><h3 class="grow" id="job-title" style="margin:0"></h3><span id="job-state" class="tag" role="status"></span><button id="stop"><svg class="i"><use href="#i-stop"/></svg>Stop</button></div>
       <p class="soft small" id="job-now" style="margin:10px 0 0"></p>
       <div id="job-tests" style="margin-top:12px"></div>
       <p id="job-report" style="margin:12px 0" hidden><a id="job-link" target="_blank">Open the whole report</a></p>
@@ -134,11 +249,11 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   <section data-page="live" hidden>
     <div class="two">
       <div class="card">
-        <img id="screen" alt="The app's screen">
+        <div class="glass"><img id="screen" alt="The app's screen"></div>
         <div class="row" style="margin-top:12px">
-          <button class="main" id="live-start">Start the app</button>
-          <button id="live-stop" disabled>Stop</button>
-          <button id="live-look" disabled>New picture</button>
+          <button class="main" id="live-start"><svg class="i"><use href="#i-run"/></svg>Start the app</button>
+          <button id="live-stop" disabled><svg class="i"><use href="#i-stop"/></svg>Stop</button>
+          <button id="live-look" disabled><svg class="i"><use href="#i-camera"/></svg>New picture</button>
           <span class="soft small" id="live-state" role="status"></span>
         </div>
       </div>
@@ -160,7 +275,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   <section data-page="tests" hidden>
     <div class="card">
       <p class="soft small" id="tests-where"></p>
-      <div class="row"><button id="tests-new">New test file</button><button id="tests-folder">Use another folder…</button><a id="guide" target="_blank">What a test can do</a></div>
+      <div class="row"><button id="tests-new"><svg class="i"><use href="#i-add"/></svg>New test file</button><button id="tests-folder"><svg class="i"><use href="#i-folder"/></svg>Use another folder…</button><a id="guide" target="_blank">What a test can do</a></div>
     </div>
     <div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,2.4fr)" id="tests-both">
       <div class="card"><div class="files" id="tests-files"></div></div>
@@ -169,7 +284,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
         <label for="test-text">Steps</label>
         <textarea id="test-text" spellcheck="false"></textarea>
         <p class="notice" id="test-mistakes" style="margin:12px 0 0" hidden></p>
-        <div class="row" style="margin-top:14px"><button class="main" id="test-save">Save</button><button id="test-run">Save and run</button><span class="soft small" id="test-state" role="status"></span></div>
+        <div class="row" style="margin-top:14px"><button class="main" id="test-save"><svg class="i"><use href="#i-save"/></svg>Save</button><button id="test-run"><svg class="i"><use href="#i-run"/></svg>Save and run</button><span class="soft small" id="test-state" role="status"></span></div>
       </div>
     </div>
   </section>
@@ -180,7 +295,6 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 
   <section data-page="settings" hidden>
     <form class="card" id="settings-form">
-      <h2>Settings</h2>
       <p class="soft">They also hold for <code>ps5test</code> in a terminal and for AI agents.</p>
       <div class="field"><label for="set-hardware">Usual hardware</label><select id="set-hardware"><option value="pc">This PC</option></select></div>
       <div class="field"><label for="set-once">Tests at the same time</label><input type="number" id="set-once" min="1" max="16"><p class="soft">Three is a good start on a fast PC. Like a PS5, it is always one.</p></div>
@@ -188,7 +302,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
       <div class="field"><label for="set-graphics">Speed of the graphics card next to a PS5's</label><input type="number" id="set-graphics" min="0" max="20" step="0.01"><p class="soft" id="set-graphics-about"></p></div>
       <div class="field"><label for="set-keep">Reports to keep</label><input type="number" id="set-keep" min="1" max="1000"></div>
       <div class="field"><label for="set-engine">An AnyPS5 build of your own</label><input type="text" id="set-engine" autocomplete="off"><p class="soft">Its folder, with the converter and <code>libs</code> in it. Empty: the release this tester was made for.</p></div>
-      <div class="row"><button class="main">Save</button><span class="soft small" id="set-state" role="status"></span></div>
+      <div class="row"><button class="main"><svg class="i"><use href="#i-save"/></svg>Save</button><span class="soft small" id="set-state" role="status"></span></div>
     </form>
     <div class="card"><h3>This tester</h3><p class="soft small" id="about"></p><button id="quit">End PS5 App Tester</button></div>
   </section>
@@ -197,10 +311,10 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
     <div class="card">
       <h2>Let an AI agent run the tests</h2>
       <p>The tester has a server for the Model Context Protocol (MCP), which most agent programs know. An agent can then run tests, read the reports, look at the app's screen, press its buttons and write tests of its own.</p>
-      <h3>Claude Code</h3><pre id="agent-claude"></pre>
-      <h3 style="margin-top:20px">Codex</h3><pre id="agent-codex"></pre>
-      <h3 style="margin-top:20px">Cursor, Claude Desktop and others that take JSON</h3><pre id="agent-json"></pre>
-      <p style="margin-top:20px">Then ask, for example:</p>
+      <h3>Claude Code</h3><div class="copy"><pre id="agent-claude"></pre><button data-copy="agent-claude"><svg class="i"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      <h3>Codex</h3><div class="copy"><pre id="agent-codex"></pre><button data-copy="agent-codex"><svg class="i"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      <h3>Cursor, Claude Desktop and others that take JSON</h3><div class="copy"><pre id="agent-json"></pre><button data-copy="agent-json"><svg class="i"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      <p>Then ask, for example:</p>
       <pre>Test my app in C:\path\to\PPSA12345 with ps5test. Look around in it, write tests for its main screens, and tell me what fails.</pre>
       <p class="soft small" style="margin-top:16px">An agent that uses the tester runs your app on this PC with your rights. The tester never connects to a console.</p>
     </div>
@@ -219,6 +333,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 "use strict";
 const $ = id => document.getElementById(id);
 const make = (tag, text, kind) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (kind) e.className = kind; return e; };
+const icon = (name, kind = "i") => { const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), use = document.createElementNS(NS, "use"); use.setAttribute("href", "#" + name); svg.append(use); if (kind) svg.setAttribute("class", kind); svg.setAttribute("aria-hidden", "true"); return svg; };
 const size = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB";
 let state = null, app = localStorage.getItem("app") || "", next = 0, jobId = 0, polling = false;
 
@@ -241,29 +356,40 @@ function on(id, work) {
   });
 }
 const current = () => state.apps.find(each => each.id === app);
-const likeConsole = () => document.querySelector("input[name=hardware][value=ps5]").checked;
-const model = () => state.consoles.find(each => each.id === $("model").value) || state.consoles[0];
-const hardware = () => likeConsole() ? model().id : "pc";
-function pickHardware(id) {
-  document.querySelector(`input[name=hardware][value=${id === "pc" ? "pc" : "ps5"}]`).checked = true;
-  if (id !== "pc") $("model").value = id;
-  showModel();
+const picked = () => document.querySelector("input[name=hardware]:checked");
+const hardware = () => picked().value;
+function pickHardware(id) { document.querySelector(`input[name=hardware][value="${id}"]`).checked = true; showMachine(); }
+function drawMachines() {
+  const machine = (id, name, text) => {
+    const label = make("label", undefined, "machine"), input = make("input");
+    input.type = "radio"; input.name = "hardware"; input.value = id; input.onchange = showMachine;
+    label.append(input, icon(document.getElementById("m-" + id) ? "m-" + id : "m-ps5", ""), make("strong", name), make("span", text));
+    return label;
+  };
+  $("machines").append(machine("pc", "This PC", "As fast as it can"));
+  for (const each of state.consoles) {
+    $("machines").append(machine(each.id, each.name, `8 cores, ${each.gigahertz} GHz. Graphics ${each.graphics === 1 ? "as the first PS5" : each.graphics + " times a PS5's"}`));
+    const o = make("option", "Like a " + each.name); o.value = each.id; $("set-hardware").append(o);
+  }
 }
-function showModel() {
-  const pc = state.pc, one = model(), weak = [];
-  $("model-row").hidden = !likeConsole(); $("model-about").textContent = one.about + ".";
+function showMachine() {
+  const pc = state.pc, one = state.consoles.find(each => each.id === hardware()), weak = [];
+  $("ps5-warning").hidden = true;
+  if (!one) { $("machine-about").textContent = "For finding out whether the app works. It says nothing about the speed on a console."; return; }
+  $("machine-about").textContent = `${one.about}. The app gets eight cores${one.coreSpeed > 1 ? ", slowed to that console's speed," : ""} and the report estimates how it would do on a real one.`;
   if (one.coreSpeed < 0.95) weak.push(`one core of this PC does ${Math.round(one.coreSpeed * 100)} % of what a ${one.name}'s does`);
   if (pc.cores < 8) weak.push(`this PC has ${pc.cores} cores and a ${one.name} has 8`);
   if (one.graphicsSpeed > 0 && one.graphicsSpeed < 0.95) weak.push(`its graphics card is about ${one.graphicsSpeed.toFixed(1)} times as fast as a ${one.name}'s`);
   if (one.graphicsSpeed === 0) weak.push("its graphics card is not in the tester's list, so you can set its speed in Settings");
-  $("ps5-warning").hidden = !weak.length || !likeConsole();
-  $("ps5-warning").textContent = weak.length ? "For the estimate: " + weak.join("; ") + ". A slower PC can make an app look worse than it is." : "";
+  $("ps5-warning").hidden = !weak.length;
+  $("ps5-warning").textContent = "On this PC: " + weak.join("; ") + ". A slower PC can make an app look worse than it is.";
 }
 
 function show(tab) {
   if (!document.querySelector(`[data-page="${tab}"]`)) tab = "run";
   for (const button of document.querySelectorAll("nav button")) button.setAttribute("aria-selected", button.dataset.tab === tab);
   for (const page of document.querySelectorAll("[data-page]")) page.hidden = page.dataset.page !== tab;
+  $("title").textContent = document.querySelector(`nav [data-tab="${tab}"]`).textContent;
   $("picker").hidden = !["run", "live", "tests"].includes(tab);
   if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
   complain(null);
@@ -283,15 +409,12 @@ async function refresh() {
     : mine.error ? mine.error : mine.folder + (mine.version ? ", version " + mine.version : "");
   const pc = state.pc;
   const times = value => value.toFixed(1) + " times";
-  $("ps5-about").textContent = `Eight cores${pc.coreSpeed > 1 ? ", slowed to a PS5's speed," : ""} and an estimate of how the app would do on a real one.`;
-  if (!$("model").options.length) for (const each of state.consoles) {
-    for (const list of [$("model"), $("set-hardware")]) { const o = make("option", list === $("model") ? each.name : "Like a " + each.name); o.value = each.id; list.append(o); }
-  }
+  if (!$("machines").children.length) drawMachines();
   $("run-about").textContent = !mine ? "" : mine.testFiles ? `${mine.testFiles} test file${mine.testFiles === 1 ? "" : "s"} in ${mine.tests}.` : "This app has no tests of its own yet. Quick test starts it, keeps it running and presses some buttons.";
   const set = state.settings;
   $("set-hardware").value = set.hardware; $("set-once").value = set.atOnce; $("set-core").value = set.coreSpeed; $("set-graphics").value = set.graphicsSpeed; $("set-keep").value = set.keepReports; $("set-engine").value = set.anyps5;
-  if (!document.querySelector("input[name=hardware]:checked")) pickHardware(set.hardware);
-  showModel();
+  if (picked()) showMachine(); else pickHardware(set.hardware);
+  $("side-state").textContent = `Version ${state.version}. ${state.engine.ready ? "AnyPS5 " + state.engine.name + " is installed." : "AnyPS5 is not installed yet."}`;
   $("set-core-about").textContent = `0: find out. Found: ${times(pc.coreSpeed)}${pc.cpuKnown ? "" : ", a guess, because this processor is not in the list"} (${pc.cpu}, ${pc.gigahertz} GHz measured).`;
   $("set-graphics-about").textContent = pc.graphicsSpeed > 0 ? `0: find out. Found: about ${times(pc.graphicsSpeed)} (${pc.gpu}).` : `0: find out. ${pc.gpu || "The graphics card"} is not in the list; a Radeon RX 6700 is about 1.`;
   $("about").textContent = `Version ${state.version}, with AnyPS5 ${state.engine.name}. Its files are in ${state.home}. ${pc.system}, ${pc.cpu}, ${pc.cores} cores, ${size(pc.memory)} of memory.`;
@@ -306,13 +429,13 @@ function buttons() {
   const ready = state && state.engine.ready && !!current() && !current().error, busy = polling;
   $("run").disabled = !ready || busy || !(current() && current().testFiles);
   $("quick").disabled = $("open").disabled = !ready || busy;
-  $("check").disabled = !current() || busy;
+  $("check").disabled = $("safety").disabled = !current() || busy;
   $("install").disabled = busy;
   $("forget").hidden = !current();
   $("run").classList.toggle("main", !$("run").disabled); $("quick").classList.toggle("main", $("run").disabled && !$("quick").disabled);
   $("live-start").disabled = !ready || live || busy;
   for (const id of ["live-stop", "live-look", "live-step", "live-do"]) $(id).disabled = !live;
-  for (const button of $("pad").children) button.disabled = !live;
+  for (const button of document.querySelectorAll("[data-press]")) button.disabled = !live;
   $("live-keep").disabled = !done.length;
   $("test-run").disabled = !ready || busy;
 }
@@ -340,20 +463,39 @@ async function poll() {
   try { await refresh(); } catch (error) { complain(error); }
 }
 function showJob(job) {
-  const kind = { run: "Testing ", check: "Checking ", open: "Open: ", setup: "Installing " }[job.kind];
+  const kind = { run: "Testing ", check: "Checking ", safety: "Is it safe? ", open: "Open: ", setup: "Installing " }[job.kind];
   $("job").hidden = false; $("job-title").textContent = kind + job.title; $("stop").hidden = !job.running;
-  const word = job.running ? "Running" : job.stopped ? "Stopped" : job.exitCode === 0 ? (job.kind === "run" ? "Passed" : "Done") : job.exitCode === 1 ? "Failed" : "Could not run";
-  $("job-state").textContent = word; $("job-state").className = "tag " + (job.running || job.stopped ? "" : job.exitCode === 0 ? "good" : "bad");
+  const safe = job.kind === "safety" && job.results && !job.running ? job.results.safety : null;
+  const word = safe ? safe.headline : job.running ? "Running" : job.stopped ? "Stopped" : job.exitCode === 0 ? (job.kind === "run" ? "Passed" : "Done") : job.exitCode === 1 ? "Failed" : "Could not run";
+  $("job-state").textContent = word; $("job-state").className = "tag " + (safe ? riskTag(safe.risk) : job.running ? "busy" : job.stopped ? "" : job.exitCode === 0 ? "good" : "bad");
   if (job.lines.length) { const box = $("job-lines"), end = box.scrollHeight - box.scrollTop - box.clientHeight < 30; box.textContent += job.lines.join("\n") + "\n"; if (end) box.scrollTop = box.scrollHeight; }
   const now = job.lines.filter(line => /^\S/.test(line)).pop(); if (now) $("job-now").textContent = now; $("job-now").hidden = !job.running;
-  $("job-more").open = $("job-more").open || job.kind !== "run" || (!job.running && !job.results);
+  $("job-more").open = $("job-more").open || !["run", "safety"].includes(job.kind) || (!job.running && !job.results);
   $("job-report").hidden = !job.results; $("job-link").href = `reports/${encodeURIComponent(job.report)}/`;
-  $("job-tests").replaceChildren(...(job.results ? job.results.tests.map(testLine) : []));
+  $("job-tests").replaceChildren(...(safe ? safetyLines(safe) : job.results ? job.results.tests.map(testLine) : []));
+}
+const riskTag = risk => ({ danger: "bad", careful: "close", note: "good", none: "good" })[risk] || "";
+function safetyLines(safety) {
+  const words = { danger: "Danger", careful: "Careful", note: "Note" };
+  return [make("p", safety.advice), ...safety.findings.map(finding => {
+    const line = make("div", undefined, "line"), name = make("div", finding.title, "name");
+    name.append(make("div", finding.detail, "more"));
+    if (finding.where.length) { const where = make("details", undefined, "more"); where.append(make("summary", finding.where.length === 1 ? "In 1 file" : `In ${finding.where.length} files`), make("div", finding.where.join("\n"))); name.append(where); }
+    line.append(make("span", words[finding.risk], "tag " + (finding.risk === "note" ? "" : riskTag(finding.risk))), name);
+    return line;
+  }), make("p", safety.limits, "soft small")];
 }
 function testLine(test) {
   const line = make("div", undefined, "line"), name = make("div", test.name, "name");
   if (!test.passed) name.append(make("div", test.why, "more"));
-  if (test.measured) name.append(make("div", `${test.measured.fps.toFixed(1)} pictures a second${test.measured.slowestFps ? ", " + test.measured.slowestFps.toFixed(1) + " in the slowest second" : ""}. Busiest thread ${Math.round(test.measured.busiestThread * 100)} % of a core${test.measured.graphics >= 0 ? `, graphics card ${Math.round(test.measured.graphics * 100)} %` : ""}.`, "more"));
+  if (test.measured) {
+    const figures = make("div", undefined, "figures"), one = (value, text, part) => { const box = make("div"); box.append(make("b", value), text); if (part !== undefined) { const bar = make("i"); bar.style.setProperty("--part", Math.min(100, Math.round(part * 100)) + "%"); box.append(bar); } figures.append(box); };
+    one(test.measured.fps.toFixed(1), "frames a second");
+    if (test.measured.slowestFps) one(test.measured.slowestFps.toFixed(1), "slowest second");
+    one(Math.round(test.measured.busiestThread * 100) + " %", "busiest thread", test.measured.busiestThread);
+    if (test.measured.graphics >= 0) one(Math.round(test.measured.graphics * 100) + " %", "graphics card", test.measured.graphics);
+    name.append(figures);
+  }
   if (test.onPs5.verdict !== "unknown") { const row = make("div", undefined, "row"); row.style.marginTop = "6px"; row.append(make("span", "On a console, by estimate", "small soft"), make("span", test.onPs5.text, "tag " + test.onPs5.verdict)); name.append(row); }
   line.append(make("span", test.passed ? "Passed" : "Failed", "tag " + (test.passed ? "good" : "bad")), name, make("span", (test.took / 1000).toFixed(1) + " s", "soft small"));
   return line;
@@ -364,10 +506,12 @@ function showReports() {
   $("report-list").replaceChildren(...state.reports.map(report => {
     const line = make("div", undefined, "line"), name = make("div", undefined, "name"), link = make("a", report.name + (report.version ? " " + report.version : ""));
     link.href = `reports/${encodeURIComponent(report.id)}/`; link.target = "_blank";
-    name.append(link, make("div", `${report.when}, ${report.good} of ${report.tests} passed${report.hardware && report.hardware !== "pc" ? ", like a " + consoleName(report.hardware) : ""}${report.unfinished ? ", not finished" : ""}`, "more"));
+    name.append(link, make("div", report.onlySafety ? `${report.when}, read without running it` : `${report.when}, ${report.good} of ${report.tests} passed${report.hardware && report.hardware !== "pc" ? ", like a " + consoleName(report.hardware) : ""}${report.unfinished ? ", not finished" : ""}`, "more"));
     const remove = make("button", "Delete", "link"); remove.setAttribute("aria-label", "Delete the report of " + report.when);
     remove.onclick = async () => { if (!confirm(`Delete the report of ${report.when}? Its pictures and logs go with it.`)) return; try { await call("api/reports/delete", { id: report.id }); await refresh(); } catch (error) { complain(error); } };
-    line.append(make("span", report.passed ? "Passed" : "Failed", "tag " + (report.passed ? "good" : "bad")), name, remove);
+    if (report.risk && !report.onlySafety && ["danger", "careful"].includes(report.risk)) name.append(make("div", "On a console: " + report.headline, "more"));
+    if (report.onlySafety) line.append(make("span", report.headline, "tag " + riskTag(report.risk)), name, remove);
+    else line.append(make("span", report.passed ? "Passed" : "Failed", "tag " + (report.passed ? "good" : "bad")), name, remove);
     return line;
   }));
 }
@@ -379,7 +523,7 @@ async function look(path) {
   try {
     const here = await call("api/folders?path=" + encodeURIComponent(path));
     $("browse-path").value = here.path; $("browse-list").replaceChildren();
-    const entry = (name, to, mark) => { const button = make("button"); button.type = "button"; button.append(make("span", name)); if (mark) button.append(make("span", "PS5 app", "tag good")); button.onclick = () => look(to); $("browse-list").append(button); };
+    const entry = (name, to, mark) => { const button = make("button"); button.type = "button"; button.append(icon("i-folder"), make("span", name)); if (mark) button.append(make("span", "PS5 app", "tag good")); button.onclick = () => look(to); $("browse-list").append(button); };
     if (here.up) entry("↑ Up", here.up);
     for (const each of here.entries) entry(each.name, each.path, each.app);
     $("browse-ok").disabled = !here.path || (chosen.needsApp && !here.app);
@@ -401,7 +545,7 @@ async function loadTests(select) {
   if (!current()) return;
   const found = await call("api/tests?app=" + encodeURIComponent(app)); files = found.files;
   $("tests-where").textContent = "The tests of this app are in " + found.folder;
-  $("tests-files").replaceChildren(...files.map(file => { const button = make("button", file.name.replace(/\.ps5test$/i, "")); if (file.mistakes) button.append(make("span", "Mistakes", "tag bad")); button.onclick = () => edit(file, button); if (file.name === select) button.setAttribute("aria-current", "true"); return button; }));
+  $("tests-files").replaceChildren(...files.map(file => { const button = make("button"); button.append(make("span", file.name.replace(/\.ps5test$/i, ""))); if (file.mistakes) button.append(make("span", "Mistakes", "tag bad")); button.onclick = () => edit(file, button); if (file.name === select) button.setAttribute("aria-current", "true"); return button; }));
   if (!files.length) $("tests-files").append(make("p", "No test files yet.", "soft"));
   if (!select) $("editor").hidden = true;
 }
@@ -421,13 +565,24 @@ async function save() {
 
 // ---- Try it out ----
 let live = false, done = [], queue = Promise.resolve();
-const names = { cross: "✕", circle: "○", square: "□", triangle: "△", up: "↑", down: "↓", left: "←", right: "→", l1: "L1", r1: "R1", l2: "L2", r2: "R2", l3: "L3", r3: "R3", options: "Options", touchpad: "Touchpad" };
-for (const [button, sign] of Object.entries(names)) { const key = make("button", sign); key.setAttribute("aria-label", button); key.title = button; key.onclick = () => step("press " + button); $("pad").append(key); }
+function padGroup(kind, buttons) {
+  const box = make("div", undefined, kind);
+  for (const [name, sign] of buttons) {
+    const button = make("button", sign); if (!sign) button.append(icon("i-" + name));
+    button.setAttribute("aria-label", name); button.title = name; button.dataset.press = name; button.onclick = () => step("press " + name); box.append(button);
+  }
+  $("pad").append(box);
+}
+padGroup("shoulders", [["l2", "L2"], ["l1", "L1"]]);
+padGroup("shoulders", [["r1", "R1"], ["r2", "R2"]]);
+padGroup("cross", [["up"], ["left"], ["right"], ["down"]]);
+padGroup("cross face", [["triangle"], ["square"], ["circle"], ["cross"]]);
+padGroup("wide", [["l3", "L3"], ["touchpad", "Touchpad"], ["options", "Options"], ["r3", "R3"]]);
 const log = text => { $("live-log").textContent += text + "\n"; $("live-log").scrollTop = $("live-log").scrollHeight; };
 function tell(answer) {
   for (const each of answer.steps) log((each.ok ? "✓ " : "✗ ") + each.step + (each.message ? "\n  " + each.message : ""));
   for (const event of answer.events) if (["crash", "notice", "title", "warning"].includes(event.kind)) log("• " + event.text);
-  $("live-state").textContent = !answer.running ? "The app is closed." : answer.measured ? `${answer.measured.fps} pictures a second. ${answer.measured.verdict !== "unknown" ? answer.measured.onPs5 : ""}` : "";
+  $("live-state").textContent = !answer.running ? "The app is closed." : answer.measured ? `${answer.measured.fps} frames a second. ${answer.measured.verdict !== "unknown" ? answer.measured.onPs5 : ""}` : "";
 }
 async function picture() {
   const answer = await fetch("api/live/picture?" + Date.now());
@@ -454,6 +609,7 @@ on("install", () => begin("api/setup", {}));
 on("run", () => begin("api/run", { app, hardware: hardware() }));
 on("quick", () => begin("api/run", { app, hardware: hardware(), quick: true }));
 on("check", () => begin("api/check", { app }));
+on("safety", () => begin("api/safety", { app }));
 on("open", () => begin("api/open", { app }));
 on("stop", () => call("api/stop", {}));
 on("forget", async () => { await call("api/apps/forget", { app }); await refresh(); });
@@ -472,8 +628,13 @@ $("settings-form").onsubmit = async event => {
 };
 on("quit", async () => { await call("api/quit", {}); document.querySelector("main").replaceChildren(make("h2", "PS5 App Tester has ended"), make("p", "You can close this page.", "soft")); });
 $("guide").href = "guide";
-$("model").onchange = showModel;
-for (const each of document.querySelectorAll("input[name=hardware]")) each.onchange = showModel;
+for (const button of document.querySelectorAll("[data-copy]")) button.onclick = async () => {
+  const from = $(button.dataset.copy), word = button.querySelector("span");
+  // Without --network's plain http a browser lets us; otherwise the text is marked, for Ctrl+C.
+  try { await navigator.clipboard.writeText(from.textContent); word.textContent = "Copied"; }
+  catch { getSelection().selectAllChildren(from); word.textContent = "Ctrl+C"; }
+  setTimeout(() => { word.textContent = "Copy"; }, 2000);
+};
 for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.tab);
 refresh().then(() => { show(location.hash.slice(1) || "run"); poll(); }).catch(complain);
 </script>

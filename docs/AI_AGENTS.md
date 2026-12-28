@@ -49,6 +49,7 @@ An agent that works inside WSL can start the Windows program as well:
 | `install_anyps5` | Downloads and installs AnyPS5 |
 | `test_language` | The guide to test files |
 | `check_app` | Looks at the app's folder without running it |
+| `safety_check` | Reads its programs for what could harm a console, without running them |
 | `list_tests`, `write_test` | The app's tests |
 | `run_tests`, `run_status`, `stop_run` | Runs tests, on this PC's hardware or like a PS5 |
 | `report_file` | A file of a report: a log, the timeline, or a picture |

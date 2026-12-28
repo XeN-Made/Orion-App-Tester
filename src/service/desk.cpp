@@ -179,6 +179,8 @@ std::string Desk::state()
             json_object({{"id", json::quote(console.id)},
                          {"name", json::quote(console.name)},
                          {"about", json::quote(console.about)},
+                         {"gigahertz", format("%g", console.gigahertz)},
+                         {"graphics", format("%g", console.graphics)},
                          {"coreSpeed", format("%.2f", beside.core_speed())},
                          {"graphicsSpeed", format("%.2f", beside.graphics_speed())}}));
     }
@@ -462,7 +464,7 @@ bool Desk::begin(const std::string &kind, const std::string &title,
     if (!setup_.home.own_engine.empty() && kind != "setup")
         options.arguments.insert(options.arguments.end(),
                                  {"--anyps5", text_of(setup_.home.own_engine)});
-    if (!setup_.program.empty() && kind != "check")
+    if (!setup_.program.empty() && kind != "check" && kind != "safety")
         options.arguments.insert(options.arguments.end(), {"--program", text_of(setup_.program)});
     options.folder = setup_.home.root;
     options.pipe = true;
@@ -558,6 +560,23 @@ bool Desk::check(const std::string &app, std::string *error)
            begin("check", package.name, {"check", text_of(package.folder)}, "", error);
 }
 
+bool Desk::safety(const std::string &app, std::string *error)
+{
+    const std::lock_guard lock(mutex_);
+    KnownApp known;
+    Package package;
+    if (!find(app, &known, &package, error))
+        return false;
+    if (job_ != nullptr && job_->running)
+        return begin("safety", "", {}, "", error); // which says why not
+    const std::string report = stamp() + "-" + package.title_id;
+    clear_old_reports();
+    return begin(
+        "safety", package.name,
+        {"safety", text_of(package.folder), "--report", text_of(reports() / path_of(report))},
+        report, error);
+}
+
 bool Desk::open_by_hand(const std::string &app, std::string *error)
 {
     const std::lock_guard lock(mutex_);
@@ -650,15 +669,19 @@ std::string Desk::report_list()
         std::size_t passed = 0;
         for (const json::Value &test : results["tests"].elements())
             passed += test["passed"].bool_or(false) ? 1 : 0;
-        out.push_back(json_object({{"id", json::quote(id)},
-                                   {"name", json::quote(results["name"].string_or(""))},
-                                   {"version", json::quote(results["version"].string_or(""))},
-                                   {"when", json::quote(results["when"].string_or(""))},
-                                   {"hardware", json::quote(results["hardware"].string_or("pc"))},
-                                   {"passed", json_bool(results["passed"].bool_or(false))},
-                                   {"unfinished", json_bool(results["unfinished"].bool_or(false))},
-                                   {"good", std::to_string(passed)},
-                                   {"tests", std::to_string(results["tests"].size())}}));
+        out.push_back(
+            json_object({{"id", json::quote(id)},
+                         {"name", json::quote(results["name"].string_or(""))},
+                         {"version", json::quote(results["version"].string_or(""))},
+                         {"when", json::quote(results["when"].string_or(""))},
+                         {"hardware", json::quote(results["hardware"].string_or("pc"))},
+                         {"passed", json_bool(results["passed"].bool_or(false))},
+                         {"unfinished", json_bool(results["unfinished"].bool_or(false))},
+                         {"onlySafety", json_bool(results["onlySafety"].bool_or(false))},
+                         {"risk", json::quote(results["safety"]["risk"].string_or(""))},
+                         {"headline", json::quote(results["safety"]["headline"].string_or(""))},
+                         {"good", std::to_string(passed)},
+                         {"tests", std::to_string(results["tests"].size())}}));
     }
     return json_array(out);
 }
