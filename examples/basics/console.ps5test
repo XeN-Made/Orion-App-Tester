@@ -1,0 +1,24 @@
+# What a test can put around an app. Take the lines that your app has a use for.
+game PPSA90001 Blue Harbor
+drive /mnt/usb0 64GB free 20GB
+size /mnt/usb0/films/long.mkv 1.5GB
+serve 8080 /version 1.2
+write /data/myapp/settings.json
+    {
+      "server": "http://${address}:8080",
+      "check_updates": false
+    }
+
+test Starts with a game and a drive there
+start
+wait 2s
+picture with a game and a drive
+expect app
+
+test Goes on when the drive is pulled out
+start
+wait 2s
+unplug /mnt/usb0
+wait 2s
+expect app
+picture without the drive

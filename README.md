@@ -23,66 +23,73 @@ picture back in the library
 The app is the same folder you copy to a console. It needs no changes, and the tests need no
 console.
 
-## What you need
-
-- Windows 10 or 11 (64-bit; tried on Windows 11), and a graphics card with a current driver that
-  has Vulkan.
-- Your app's folder, the one that goes into `/data/homebrew` on a console: `eboot.bin`,
-  `sce_sys` and the rest.
-- [AnyPS5](https://github.com/boykopovar/AnyPS5) v0.1.6, a program of its own that turns PS5
-  apps into PC programs. The tester installs it in the first step below.
-- `ps5test.exe`: see [Building](#building).
+You can use it in your browser, on the command line, or let an
+[AI agent](docs/AI_AGENTS.md) use it. It can also run the app [like a PS5](docs/HARDWARE.md): with
+the processor slowed to a PS5's speed, and an estimate of how the app would do on a real one.
 
 ## Getting started
 
-In PowerShell, write `.\ps5test` while you are in the program's folder, or add that folder to
-your PATH.
+1. Unpack the ZIP into a folder of its own and double-click `ps5test.exe`. A small window opens, and
+   the tester opens in your browser. (The program is not signed, so Windows may say that it protected
+   your PC: *More info*, then *Run anyway*.)
+2. *Download and install* fetches [AnyPS5](https://github.com/boykopovar/AnyPS5), the program that
+   turns PS5 apps into PC programs, from its own release page (136 MB, 400 MB on the drive).
+3. *Add an app*: choose your app's folder, the one that goes into `/data/homebrew` on a console, with
+   `eboot.bin` and `sce_sys` in it.
+4. *Quick test* starts the app, keeps it running and presses some buttons. The first time takes
+   longer, because the app is converted.
 
-1. Install AnyPS5 for the tester. This fetches two files from AnyPS5's release page (136 MB),
-   checks that they are the published ones, and unpacks them into `%LOCALAPPDATA%\ps5test`
-   (400 MB). If you have the two files already, use `ps5test setup --from <folder>`.
+Then use the app under *Try it out*, make a test of what you did there, and run it whenever you have
+changed something.
 
-   ```powershell
-   ps5test setup --download
-   ```
+You need Windows 10 or 11 (64-bit; tried on Windows 11), a processor with AVX2, and a graphics card
+with a current driver that has Vulkan. For Linux, see [below](#linux-and-macos).
 
-2. Write a first test and save it as `first.ps5test`:
+## In the browser
 
-   ```
-   test Starts and shows something
-   start
-   wait 2s
-   picture start
-   ```
+| Page | What it is for |
+| --- | --- |
+| Test an app | Runs its tests, checks its package, and shows the results |
+| Try it out | The running app with its picture, a controller to click on, and single steps to try |
+| Write tests | The app's test files. Mistakes are shown while you type. |
+| Reports | The last 30 runs, with pictures and logs |
+| Settings | Also for the command line and for agents, with how this PC compares with a PS5 |
+| AI agents | What to copy into your agent's settings |
 
-3. Run it:
+The page comes from the tester on your own PC and is not on the internet. With
+`ps5test ui --network` other computers in your network can use it too, for example a Mac: the tests
+then run on the PC with the tester. Whoever has the address can run programs on that PC, so give it
+to nobody else, and only do this in a network you trust.
 
-   ```powershell
-   ps5test run C:\path\to\PPSA12345 first.ps5test
-   ```
+## On the command line
 
-4. Open `ps5test-report\index.html`.
+In PowerShell, write `.\ps5test` while you are in the program's folder, or add that folder to your
+PATH.
 
-The first run takes longer because the app is converted. Later runs use that again until
-`eboot.bin` changes.
-
-[docs/TESTS.md](docs/TESTS.md) has everything a test can do and expect.
-[examples/orion](examples/orion) has the tests of a real app, ORION Media Center.
-
-## Commands
+```powershell
+ps5test setup --download
+ps5test run C:\path\to\PPSA12345 first.ps5test
+```
 
 | Command | What it does |
 | --- | --- |
-| `ps5test run <app folder> <tests>...` | Runs test files, or every `*.ps5test` file in a folder |
+| `ps5test ui` | The tester in your browser |
+| `ps5test run <app folder> [tests]...` | Runs test files, or every `*.ps5test` file in a folder. Without any: the quick test |
 | `ps5test check <app folder>` | Looks for things a console would not accept, without running the app |
 | `ps5test open <app folder> [test file]` | Opens the app for you to try by hand, with sound and controller, on a console set up by the first test in the file |
-| `ps5test setup` | Installs AnyPS5, or says what is missing |
+| `ps5test setup` | Installs AnyPS5, or says what is missing. `--from <folder>` takes the two files of its release from there |
+| `ps5test mcp` | The server for AI agents, which start it themselves |
 
-`ps5test --help` lists the options.
+`ps5test --help` lists the options. `--hardware ps5` runs the tests like a
+PS5, `ps5-slim` and `ps5-pro` like those models.
 
-The exit code is 0 when everything passed, 1 when something failed and 2 when the tests could
-not run, so a build script can use it. `results.json` in the report's folder has the same
-results as the page, for other programs.
+The report is in `ps5test-report\index.html`. The exit code is 0 when everything passed, 1 when
+something failed and 2 when the tests could not run, so a build script can use it. `results.json` in
+the report's folder has the same results as the page, for other programs.
+
+[docs/TESTS.md](docs/TESTS.md) has everything a test can do and expect.
+[examples/basics](examples/basics) has tests to begin with. The project's repository also has the
+tests of a real app, ORION Media Center, in `examples/orion`.
 
 `run` also does what `check` does. A **problem** (an unsigned `eboot.bin`, for example) fails the
 run, whatever the tests say. Warnings and notes do not.
@@ -105,11 +112,14 @@ The tester stands in for the rest of a jailbroken console:
 
 - **Helper programs (payloads).** The ELF loader on port 9021 takes them and runs them for
   real, each in a process of its own, with the console functions they use. When one crashes, the
-  report says in which of its functions, and what it did there.
+  report says in which of its functions, and what it did there. A test can also say which
+  firmware the console has. A helper whose payload SDK is older than that ends before its
+  `main()`, as on a console, and the report says so.
 - **Games.** Stand-ins with a title ID, a name and an icon. They can be started, are then in
   front, and are closed by "the player".
 - **Messages** that helpers show in the corner of the screen.
-- **Drives** with a size and free space, plugged in and unplugged during a test.
+- **Drives** with a size and free space, plugged in and unplugged during a test. Helpers find
+  them full once they have written that much.
 - **Web servers.** The test says what they answer, how late, or with which error, and can check
   what the app asked for.
 - **Rest mode**, after which helpers find that hours have passed.
@@ -121,7 +131,8 @@ Every test starts on a console as good as new. Nothing is left from the test bef
 A pass means that the app does what its tests say, on a PC, with stand-ins around it. Before a
 release, check these on a console:
 
-- Speed and memory use. A frame rate from a PC says nothing about a console.
+- Speed and memory use. `--hardware ps5` gives an estimate, and [docs/HARDWARE.md](docs/HARDWARE.md)
+  says what it is worth. An ordinary run says nothing about a console's speed.
 - What a console refuses an app: its sandbox, its rights, its limits. `check` knows some of
   these rules, not all.
 - Installing packages, and starting real games.
@@ -132,21 +143,30 @@ release, check these on a console:
 - The app's window opens for every test. It is muted, and only the test presses its buttons.
   (A controller connected to the PC should be ignored too; that has not been tried yet.)
 - Windows may ask whether `app.exe` may be reached from the network. That is your app opening a
-  port. The tests do not need it, so *Cancel* is fine. Windows asks once for each app.
+  port. The tests do not need it, so *Cancel* is fine. Windows asks once for each app, and with
+  `--at-once` once for each test console.
 - The app uses the PC's internet connection like any other program. If yours looks for updates
   or downloads pictures, give it settings in the test that turn that off, as
-  [examples/orion/console.txt](examples/orion/console.txt) does.
+  `examples/orion/console.txt` in the project's repository does.
+- The tester plays web servers, not network drives (SMB). An app that reads one can use a real
+  server on your PC. Windows keeps port 445 for itself, so give the server another port.
 - One run at a time: the console's ELF loader has a fixed port. A second run says so and stops.
+  Within a run, `--at-once 3` does three tests at the same time, on three test consoles.
+  [docs/TESTS.md](docs/TESTS.md#several-tests-at-once) says what an app needs for that.
+- Windows takes a path of up to 259 characters, the tester's own folder included. A test with
+  deeper folders than that needs a shorter one, such as `--home C:\ps5test`.
 - Your app's folder is only read. The tests work on a copy.
 - The app and its helpers are real programs that run on your PC with your rights. The tester
   stands in for a console; it does not lock them in. Test only what you trust.
 
 ## Linux and macOS
 
-On Linux the tester builds and passes its own tests, and `setup` installs AnyPS5's Linux
-version. Testing an app there has not been tried yet.
+The tester has a Linux version (x86-64, glibc 2.38 or newer, such as Ubuntu 24.04 or Debian 13). It
+passes its own tests, and `setup` installs AnyPS5's Linux version. **Testing an app there has not
+been tried yet**, so please say how it goes.
 
-macOS is not supported: AnyPS5 makes programs for Windows and Linux only.
+There is no macOS version. A Mac can use the page of a tester on another PC, see
+[above](#in-the-browser).
 
 ## Building
 
@@ -157,13 +177,14 @@ make                # build/linux/ps5test, and build/windows/ps5test.exe where p
 make test           # the tester's own tests, with sanitizers
 make test-windows   # the same tests as a Windows program (in WSL)
 make lint           # format and static analysis (clang-format-18, clang-tidy-18)
+make package        # the downloads, in dist/
 ```
 
 The Windows program is built from WSL with clang. It needs the headers and libraries of a Visual
 Studio with *Desktop development with C++* installed on the Windows side; the Makefile finds
 them.
 
-[docs/DEVELOPING.md](docs/DEVELOPING.md) explains how the tester works inside.
+`docs/DEVELOPING.md` in the repository explains how the tester works inside.
 
 ## Licence
 

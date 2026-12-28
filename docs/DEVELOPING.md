@@ -5,11 +5,13 @@
 | Folder | What it does |
 | --- | --- |
 | `src/command` | The `ps5test` command: options, exit codes |
-| `src/script` | `script`: reads test files. `runner`: does the steps and decides |
+| `src/script` | `script`: reads test files. `runner`: does the steps and decides. `spread`: several tests at once |
 | `src/anyps5` | `home`: installs AnyPS5. `app_files`: the app's copy, its PC version, a fresh console. `app_session`: the running app, its buttons, pictures and speed |
 | `src/console` | The console around the app: the ELF loader, titles, messages, drives, web servers |
 | `src/helper` | Runs one helper program ("payload") in a process of its own |
 | `src/elf` | Reads PS5 programs, and takes them out of their signed container |
+| `src/hardware` | `pc`: this PC next to a PS5, and the lists of processors and graphics cards. `meter`: slows the app down, measures it, and makes the estimate |
+| `src/service` | `desk`: what the browser and an AI agent can do, the same for both. `web_ui` and `page.html`: the page and its server. `mcp`: the agents' server. `settings`: `settings.json` |
 | `src/check` | What can be told about an app without running it |
 | `src/report` | The page, `results.json` and `results.txt` |
 | `src/base` | Files, text, pictures, sockets, other programs |
@@ -29,7 +31,12 @@ apps/<title ID>/
     console/            the test console; emptied before every test
     run/                buttons, pictures and frame times of the app that is running
     shader_cache/       kept, so that later starts are quicker
+    console-2/ ...      the same three for a second test console, with --at-once
 in-use.lock             held while a command works here
+settings.json           the settings, for the browser, the command line and agents
+reports/<time>-<ID>/    the reports of runs from the browser and by agents
+tests/<title ID>/       tests written there, unless the app has another folder for them
+live/                   what the app under *Try it out* leaves behind
 ```
 
 A report is there to be passed on. `hide_this_pc` in `script/runner.cpp` takes the paths on this
@@ -56,6 +63,34 @@ For a new AnyPS5 release:
 
 `--anyps5 <folder>` tries a build of one's own first, without changing anything.
 
+## Like a PS5
+
+`Meter` stops the whole app (`NtSuspendProcess`, or `SIGSTOP`) for a part of every 5 ms. Where the
+time of a hold comes out wrong because a timer was late, the next one makes up for it. Do not go
+below 5 ms: each hold costs the app about 0.3 ms more than its own length (`kLostByHold`, measured).
+The PC's clock is looked at again while the app is held, because it changes with load and heat.
+
+New processors and graphics cards go into the lists in `pc.cpp`: work per clock next to Zen 2, and
+speed next to a PS5's graphics. One that is not in a list is called a guess or left out, never
+passed over in silence.
+
+## The page and the agents' server
+
+Both call `Desk` and nothing else, so a new ability goes there first. The page is one file without
+libraries, built into the program (`texts.cpp`). It puts every text in with `textContent`: names and
+log lines come from an app and may hold anything.
+
+The page's address has a random key in it, new at every start, and every request without the key
+gets a 404. That keeps other web pages in the same browser, and other people on this PC, from
+starting programs through it. Without `--network` it listens on this PC only.
+
+## A release
+
+1. Change `VERSION` in the `Makefile`.
+2. `make lint`, `make test`, `make test-windows`, and an app's tests with the real AnyPS5.
+3. `make package` puts the ZIP for Windows, the tar.gz for Linux and their SHA-256 into `dist/`. It
+   stops when a program has a path of your PC in it.
+
 ## Helper programs
 
 The loader gets the bytes of an ELF. `Console::run_helper` starts `ps5test run-helper` with them,
@@ -65,7 +100,9 @@ and that process
    (`image.cpp`). One we do not have is no error yet: calling it ends the helper, and the report
    names it;
 2. replaces the system calls that the payload SDK puts straight into a program;
-3. calls `main`, with the console's calling convention (`CONSOLE` in `bsd.hpp`).
+3. runs the one part of the SDK's start-up code that can keep a helper from starting: it looks
+   the firmware up in a table (`start_up.hpp`);
+4. calls `main`, with the console's calling convention (`CONSOLE` in `bsd.hpp`).
 
 Its files are those of the test console. A name that is only right but for its capitals does not
 exist there, as on the console.
@@ -77,13 +114,13 @@ with tabs between the fields (`escape_field`):
 | --- | --- | --- |
 | helper | `hello <token>` | Which of the tester's helpers this is |
 | tester | `welcome` | It is known now; the program may begin |
-| helper | `ask <verb> ...` | `front`, `launch`, `notify`, `space`, `install`, `uninstall` |
+| helper | `ask <verb> ...` | `front`, `launch`, `notify`, `space`, `take` and `give` (room on a drive), `install`, `uninstall` |
 | tester | `answer ...` | The answer to that |
 | helper | `note <kind> <text>` | A line for the report |
 | tester | `clock <nanoseconds>` | Rest mode: so much time has passed |
 
-Exit codes of the tester's own: 126 the program could not be started, 127 it called a function
-we do not have, 134 `abort()`, 139 a crash.
+Exit codes of the tester's own: 126 the program could not be started or does not know the
+firmware, 127 it called a function we do not have, 134 `abort()`, 139 a crash.
 
 ### Adding a console function
 

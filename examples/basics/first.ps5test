@@ -1,0 +1,22 @@
+# Suits every app: copy it, change it, and put it into a folder for your app's tests.
+
+test Starts and shows something
+start
+wait 2s
+picture start
+expect app
+
+test Takes every direction
+start
+wait 2s
+press down, down, up, right, left
+picture after moving
+expect app
+
+test Closes and opens again
+start
+wait 2s
+close app
+start
+expect app
+picture second start

@@ -36,7 +36,8 @@ something in it is wrong, `ps5test` says what and in which line, and runs nothin
 | `test <name>` | A test begins. It goes to the next `test` or to the end of the file. |
 | `# ...` | A comment, on a line of its own. |
 | `include <file>` | The lines of another file, found beside this one. |
-| `${name}` | A value given on the command line with `--define name=value`. `${app}` is the app's folder. |
+| `${name}` | A value given on the command line with `--define name=value`. `${app}` is the app's folder, `${version}` the version in its `param.json`, and `${address}` the test console's address on this PC. |
+| `define <name> <value>` | What `${name}` stands for in the lines below, when the command line does not say it. |
 
 Times are written `500ms`, `2s`, `1.5s`, `3m` or `8h`. Sizes are written `12 bytes`, `300MB`,
 `64GB` or `1.5TB`, in the units drives are sold in (1 GB is 1,000,000,000 bytes).
@@ -58,9 +59,10 @@ These lines belong before the first `start` or `send`.
 | Line | Meaning | Without it |
 | --- | --- | --- |
 | `loader off` | No ELF loader runs. | `loader on` |
-| `firmware 9.60` | What the console answers when a helper asks for its version | `firmware 10.01` |
+| `firmware 9.60` | The console's version. A helper built with a payload SDK that does not know it yet does not start, as on a console. | `firmware 10.01` |
 | `network open` | Servers that helpers start can be reached from other devices. | `network closed`: only from this PC |
 | `set <VARIABLE> <value>` | An environment variable for AnyPS5. Its guide lists them. | |
+| `alone` | No other test runs at the same time, see [Several tests at once](#several-tests-at-once). | |
 
 ## Preparing the console
 
@@ -70,9 +72,10 @@ These can also be used later, while the app runs.
 | --- | --- |
 | `copy <file or folder> to <path>` | Copies from the PC. The file is looked for beside the test. As over FTP, the copy is new: its time is that of the step. |
 | `write <path> <text>` | Writes a file with one line in it. For more, see below. |
+| `size <path> <size>` | Makes a file this large, for example `size /data/film.mkv 1.5GB`. It holds zeros and takes no room on the PC, so games and downloads can have their real size. A file that is there already keeps its beginning. |
 | `remove <path>` | Removes a file or a folder. |
-| `drive <path> <size> [free <size>]` | Plugs in a drive. `drive /data 825GB free 5GB` changes the console's own. |
-| `unplug <path>` | Pulls it out, with everything on it. Its empty folder stays, as on a console. |
+| `drive <path> <size> [free <size>]` | Plugs in a drive. `drive /data 825GB free 5GB` changes the console's own. What helpers write takes room there, and with `free 20 bytes` they soon find it full. What the app writes itself is not counted. |
+| `unplug <path>` | Pulls it out, and everything on it is gone at once. Its empty folder stays, as on a console, but here an app can still write into it. |
 | `game <title ID> <name>` | Installs a stand-in game with a name and an icon. |
 | `listen <port>` | Something answers on this port, in place of another program's server. It takes connections and says nothing. |
 | `serve <port> <address> <text>` | A web server on this port gives this answer. For more, see below. |
@@ -90,8 +93,8 @@ write /data/myapp/settings.json
 
 ### A web server for the app
 
-An app that asks a server for something can be tested without that server. Give it an address like
-`http://127.0.0.1:8080` and say what is answered there:
+An app that asks a server for something can be tested without that server. Give it the address
+`http://${address}:8080` and say what is answered there:
 
 ```
 serve 8080 /version 1.2
@@ -123,7 +126,7 @@ It is plain HTTP, and only this PC can reach it.
 | `press down, down, cross` | Several, one after the other |
 | `press l1+r1` | Several at once |
 | `press right 5 times` | The same again and again |
-| `hold <button> <time>` | Holds a button, at most 5 seconds. |
+| `hold <button> <time>` | Holds a button, at most 5 seconds. An app that adds up the time of its frames counts less on a busy PC, so hold for twice as long as it asks for. |
 | `stick <left or right> <direction> <time>` | Pushes a stick all the way: `up`, `down`, `left`, `right`, or two together as in `up-left`. |
 | `picture <name>` | Takes a picture for the report. Fails if it is one colour from edge to edge. |
 | `picture <name> like <file>` | The same, and compares it with a picture beside the test. |
@@ -160,7 +163,7 @@ are close, but seldom the same to the last point.
 | `expect request <port> <address>` | the app, or a helper, has asked the test's web server for this. With `once` at the end it may have asked only once. |
 | `expect app` | the app is running and has shown a picture |
 | `expect closed` | the app has closed itself |
-| `expect speed <n> [for <time>]` | the app shows at least this many pictures a second, for 5 seconds |
+| `expect speed <n> [for <time>]` | the app shows at least this many pictures a second, for 5 seconds. [HARDWARE.md](HARDWARE.md) says what that means for a console. |
 
 **`within <time>`** at the end says how long it may take. The usual limit is 10 seconds, and a
 minute for `expect app` and `expect closed`. A step goes on as soon as it is so, so a longer
@@ -198,6 +201,35 @@ may be different on a console.
 
 To find out more, `ps5test open <app folder> <test file>` sets the console up with the lines
 before the first `start` and leaves the app to you.
+
+## Several tests at once
+
+`ps5test run <app folder> <tests> --at-once 3` runs three tests at the same time, each on a test
+console of its own. A long run takes less than half the time then, if the PC keeps up. Three is a
+good start; with too many, tests fail because the app is slow. Each further console needs room for a
+copy of the app in the tester's folder.
+
+Every test console has an address of its own on the PC, so that all of them can use the same ports.
+The first is `127.0.0.1`, the second `127.0.0.2`, and so on. In a test, `${address}` is that of the
+console it runs on:
+
+```
+serve 8080 /version 1.2
+write /data/myapp/server.txt http://${address}:8080
+```
+
+**What the app needs.** An app that talks to its own console, to the ELF loader for example, has
+`127.0.0.1` built in. From the second test console it would reach the first one. Give the app a way
+to be told another address, such as a line in a file that only your tests write. Helper programs
+need nothing of the kind: for them `127.0.0.1` is always the console they run on.
+
+**What the tests need.** Nothing, mostly:
+
+- A test with `127.0.0.1` or `localhost` written in it always gets the first console.
+- With `--hardware ps5` tests always run one after the other.
+- A test with `expect speed` or `network open` runs alone, after the others. So does every test
+  that says `alone`.
+- The results are in the order of the files, whichever test ended first.
 
 ## Habits that help
 

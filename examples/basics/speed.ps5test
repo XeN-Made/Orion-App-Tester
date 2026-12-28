@@ -1,0 +1,10 @@
+# Run this one like a PS5:
+#   ps5test run <app folder> speed.ps5test --hardware ps5
+# Go to the place in your app that has the most to do, and stay there for a while.
+
+test Keeps its speed
+start
+wait 3s
+wait 20s
+picture under load
+expect speed 30 for 10s
