@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PS5 App Tester</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f6f7f9; --card: #ffffff; --line: #dfe3e8; --text: #171b21; --soft: #5a6472; --accent: #0a5bd3; --on-accent: #ffffff;
+  --good: #14743c; --good-back: #e3f4e9; --bad: #b3261e; --bad-back: #fce9e7; --warn: #8a5300; --warn-back: #fdf0da;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101318; --card: #191d24; --line: #2c323c; --text: #e8ebf0; --soft: #9aa5b4; --accent: #7fb0ff; --on-accent: #0b1524;
+    --good: #6fd598; --good-back: #14301f; --bad: #ff9a91; --bad-back: #3b1a18; --warn: #f3c06b; --warn-back: #35270f;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+header { background: var(--card); border-bottom: 1px solid var(--line); }
+header > div, main { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+header h1 { font-size: 18px; margin: 0; padding: 16px 0 4px; }
+nav { display: flex; gap: 4px; overflow-x: auto; }
+nav button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--soft); padding: 10px 12px; white-space: nowrap; }
+nav button[aria-selected=true] { color: var(--text); border-color: var(--accent); font-weight: 600; }
+main { padding-top: 28px; padding-bottom: 80px; }
+h2 { font-size: 24px; margin: 0 0 6px; line-height: 1.25; }
+h3 { font-size: 16px; margin: 0 0 10px; }
+p { margin: 0 0 14px; max-width: 72ch; }
+p.small { max-width: 100ch; overflow-wrap: anywhere; }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 0 0 16px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.grow { flex: 1 1 240px; min-width: 0; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 800px) { .two { grid-template-columns: minmax(0, 1fr); } }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; min-height: 40px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.link { background: none; border: 0; padding: 4px; min-height: 0; text-decoration: underline; color: var(--soft); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+input[type=text], input[type=number], select, textarea { width: 100%; background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 40px; }
+label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 4px; }
+.field { margin: 0 0 18px; max-width: 520px; }
+.field .soft { font-size: 14px; margin: 4px 0 0; }
+textarea, pre, code { font: 13px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+textarea { min-height: 320px; resize: vertical; tab-size: 4; white-space: pre; }
+pre { background: var(--page); border-radius: 8px; padding: 12px 14px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 380px; overflow-y: auto; }
+.tag { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 99px; white-space: nowrap; background: var(--page); color: var(--soft); }
+.tag.good { background: var(--good-back); color: var(--good); }
+.tag.bad { background: var(--bad-back); color: var(--bad); }
+.tag.close { background: var(--warn-back); color: var(--warn); }
+.notice { background: var(--bad-back); color: var(--bad); border-radius: 8px; padding: 12px 14px; margin: 0 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.line { display: flex; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+.line:first-child { border-top: 0; }
+.line .name { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.line .more { font-weight: 400; font-size: 14px; color: var(--soft); white-space: pre-wrap; }
+.choice { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font-weight: 400; font-size: 16px; cursor: pointer; margin: 0; }
+.choice:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.choice input { margin-top: 5px; accent-color: var(--accent); }
+.choice span { display: block; }
+#screen { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; display: block; object-fit: contain; }
+.pad { display: flex; gap: 6px; flex-wrap: wrap; }
+.pad button { min-width: 46px; padding: 6px 10px; }
+.files { max-height: 340px; overflow-y: auto; }
+.files button { display: flex; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; justify-content: space-between; gap: 10px; }
+.files button:first-child { border-top: 0; }
+.files button[aria-current=true] { background: var(--page); font-weight: 600; }
+dialog { width: min(640px, 92vw); border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); padding: 22px; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+</style>
+</head>
+<body>
+<header><div>
+  <h1>PS5 App Tester</h1>
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" data-tab="run">Test an app</button>
+    <button role="tab" data-tab="live">Try it out</button>
+    <button role="tab" data-tab="tests">Write tests</button>
+    <button role="tab" data-tab="reports">Reports</button>
+    <button role="tab" data-tab="settings">Settings</button>
+    <button role="tab" data-tab="agents">AI agents</button>
+  </nav>
+</div></header>
+<main>
+  <div id="notice" class="notice" role="alert" hidden></div>
+
+  <section class="card" id="engine" hidden>
+    <h2>First, install AnyPS5</h2>
+    <p>The tester uses AnyPS5, a separate free program (GPL-2.0), to turn a PS5 app into one for this PC. It comes from its own page on GitHub and is checked before it is installed.</p>
+    <div class="row"><button class="main" id="install">Download and install</button><span class="soft small" id="engine-size"></span></div>
+  </section>
+
+  <div id="picker" class="card">
+    <label for="app">App</label>
+    <div class="row">
+      <div class="grow"><select id="app"></select></div>
+      <button id="add">Add an app…</button>
+      <button id="forget" class="link">Take off the list</button>
+    </div>
+    <p class="soft small" id="app-about" style="margin:8px 0 0"></p>
+  </div>
+
+  <section data-page="run">
+    <div class="card">
+      <div class="two" role="radiogroup" aria-label="Hardware">
+        <label class="choice"><input type="radio" name="hardware" value="pc"><span><strong>This PC</strong><span class="soft small">As fast as it can. For finding out whether the app works.</span></span></label>
+        <label class="choice"><input type="radio" name="hardware" value="ps5"><span style="flex:1"><strong>Like a PS5</strong><span class="soft small" id="ps5-about"></span></span></label>
+      </div>
+      <div class="row" id="model-row" style="margin-top:14px" hidden><label for="model" style="margin:0">Model</label><select id="model" style="width:auto"></select><span class="soft small grow" id="model-about"></span></div>
+      <p class="soft small" id="ps5-warning" style="margin:12px 0 0" hidden></p>
+      <div class="row" style="margin-top:18px">
+        <button class="main" id="run">Run the tests</button>
+        <button id="quick">Quick test</button>
+        <button id="check">Check the package</button>
+        <button id="open">Open the app here</button>
+      </div>
+      <p class="soft small" id="run-about" style="margin:12px 0 0"></p>
+    </div>
+    <div class="card" id="job" hidden>
+      <div class="row"><h3 class="grow" id="job-title" style="margin:0"></h3><span id="job-state" class="tag" role="status"></span><button id="stop">Stop</button></div>
+      <p class="soft small" id="job-now" style="margin:10px 0 0"></p>
+      <div id="job-tests" style="margin-top:12px"></div>
+      <p id="job-report" style="margin:12px 0" hidden><a id="job-link" target="_blank">Open the whole report</a></p>
+      <details id="job-more" style="margin-top:12px"><summary class="small">What ps5test printed</summary><pre id="job-lines" style="margin-top:8px"></pre></details>
+    </div>
+  </section>
+
+  <section data-page="live" hidden>
+    <div class="two">
+      <div class="card">
+        <img id="screen" alt="The app's screen">
+        <div class="row" style="margin-top:12px">
+          <button class="main" id="live-start">Start the app</button>
+          <button id="live-stop" disabled>Stop</button>
+          <button id="live-look" disabled>New picture</button>
+          <span class="soft small" id="live-state" role="status"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Controller</h3>
+        <div class="pad" id="pad"></div>
+        <h3 style="margin-top:20px">Steps</h3>
+        <p class="soft small">Any line a test can have, such as <code>expect app</code> or <code>press l1+r1</code>.</p>
+        <form class="row" id="live-form"><input type="text" id="live-step" class="grow" aria-label="Step" autocomplete="off" disabled><button id="live-do" disabled>Do it</button></form>
+        <pre id="live-log" style="margin-top:12px;min-height:120px"></pre>
+        <button class="link" id="live-keep" disabled>Make a test of these steps</button>
+      </div>
+    </div>
+    <div class="card"><label for="live-setup">Before the app starts</label>
+      <textarea id="live-setup" style="min-height:90px" placeholder="game PPSA90001 Blue Harbor"></textarea>
+      <p class="soft small" style="margin:8px 0 0">Lines that set up the console, as in a test. Leave it empty for a new console with only the app on it.</p></div>
+  </section>
+
+  <section data-page="tests" hidden>
+    <div class="card">
+      <p class="soft small" id="tests-where"></p>
+      <div class="row"><button id="tests-new">New test file</button><button id="tests-folder">Use another folder…</button><a id="guide" target="_blank">What a test can do</a></div>
+    </div>
+    <div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,2.4fr)" id="tests-both">
+      <div class="card"><div class="files" id="tests-files"></div></div>
+      <div class="card" id="editor" hidden>
+        <div class="field"><label for="test-name">Name</label><input type="text" id="test-name" autocomplete="off"></div>
+        <label for="test-text">Steps</label>
+        <textarea id="test-text" spellcheck="false"></textarea>
+        <p class="notice" id="test-mistakes" style="margin:12px 0 0" hidden></p>
+        <div class="row" style="margin-top:14px"><button class="main" id="test-save">Save</button><button id="test-run">Save and run</button><span class="soft small" id="test-state" role="status"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-page="reports" hidden>
+    <div class="card" id="report-list"></div>
+  </section>
+
+  <section data-page="settings" hidden>
+    <form class="card" id="settings-form">
+      <h2>Settings</h2>
+      <p class="soft">They also hold for <code>ps5test</code> in a terminal and for AI agents.</p>
+      <div class="field"><label for="set-hardware">Usual hardware</label><select id="set-hardware"><option value="pc">This PC</option></select></div>
+      <div class="field"><label for="set-once">Tests at the same time</label><input type="number" id="set-once" min="1" max="16"><p class="soft">Three is a good start on a fast PC. Like a PS5, it is always one.</p></div>
+      <div class="field"><label for="set-core">Speed of one core next to a PS5's</label><input type="number" id="set-core" min="0" max="20" step="0.01"><p class="soft" id="set-core-about"></p></div>
+      <div class="field"><label for="set-graphics">Speed of the graphics card next to a PS5's</label><input type="number" id="set-graphics" min="0" max="20" step="0.01"><p class="soft" id="set-graphics-about"></p></div>
+      <div class="field"><label for="set-keep">Reports to keep</label><input type="number" id="set-keep" min="1" max="1000"></div>
+      <div class="field"><label for="set-engine">An AnyPS5 build of your own</label><input type="text" id="set-engine" autocomplete="off"><p class="soft">Its folder, with the converter and <code>libs</code> in it. Empty: the release this tester was made for.</p></div>
+      <div class="row"><button class="main">Save</button><span class="soft small" id="set-state" role="status"></span></div>
+    </form>
+    <div class="card"><h3>This tester</h3><p class="soft small" id="about"></p><button id="quit">End PS5 App Tester</button></div>
+  </section>
+
+  <section data-page="agents" hidden>
+    <div class="card">
+      <h2>Let an AI agent run the tests</h2>
+      <p>The tester has a server for the Model Context Protocol (MCP), which most agent programs know. An agent can then run tests, read the reports, look at the app's screen, press its buttons and write tests of its own.</p>
+      <h3>Claude Code</h3><pre id="agent-claude"></pre>
+      <h3 style="margin-top:20px">Codex</h3><pre id="agent-codex"></pre>
+      <h3 style="margin-top:20px">Cursor, Claude Desktop and others that take JSON</h3><pre id="agent-json"></pre>
+      <p style="margin-top:20px">Then ask, for example:</p>
+      <pre>Test my app in C:\path\to\PPSA12345 with ps5test. Look around in it, write tests for its main screens, and tell me what fails.</pre>
+      <p class="soft small" style="margin-top:16px">An agent that uses the tester runs your app on this PC with your rights. The tester never connects to a console.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="browse" aria-labelledby="browse-title">
+  <h3 id="browse-title"></h3>
+  <form class="row" id="browse-form"><input type="text" class="grow" id="browse-path" aria-label="Folder"><button>Go</button></form>
+  <div class="files" id="browse-list" style="margin:14px 0"></div>
+  <p class="notice" id="browse-error" hidden></p>
+  <div class="row"><button class="main" id="browse-ok"></button><button id="browse-cancel">Cancel</button></div>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const make = (tag, text, kind) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (kind) e.className = kind; return e; };
+const size = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB";
+let state = null, app = localStorage.getItem("app") || "", next = 0, jobId = 0, polling = false;
+
+async function call(path, body) {
+  let answer;
+  try {
+    answer = await fetch(path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
+  } catch { throw new Error("PS5 App Tester does not answer. Start it again and open the address it prints."); }
+  const value = await answer.json();
+  if (!answer.ok) throw new Error(value.error);
+  return value;
+}
+function complain(error) { $("notice").textContent = error ? error.message : ""; $("notice").hidden = !error; if (error) $("notice").scrollIntoView({ block: "nearest" }); }
+// A click, with its button off until it is done.
+function on(id, work) {
+  $(id).addEventListener("click", async event => {
+    event.preventDefault(); complain(null); $(id).disabled = true;
+    try { await work(); } catch (error) { complain(error); }
+    $(id).disabled = false; buttons();
+  });
+}
+const current = () => state.apps.find(each => each.id === app);
+const likeConsole = () => document.querySelector("input[name=hardware][value=ps5]").checked;
+const model = () => state.consoles.find(each => each.id === $("model").value) || state.consoles[0];
+const hardware = () => likeConsole() ? model().id : "pc";
+function pickHardware(id) {
+  document.querySelector(`input[name=hardware][value=${id === "pc" ? "pc" : "ps5"}]`).checked = true;
+  if (id !== "pc") $("model").value = id;
+  showModel();
+}
+function showModel() {
+  const pc = state.pc, one = model(), weak = [];
+  $("model-row").hidden = !likeConsole(); $("model-about").textContent = one.about + ".";
+  if (one.coreSpeed < 0.95) weak.push(`one core of this PC does ${Math.round(one.coreSpeed * 100)} % of what a ${one.name}'s does`);
+  if (pc.cores < 8) weak.push(`this PC has ${pc.cores} cores and a ${one.name} has 8`);
+  if (one.graphicsSpeed > 0 && one.graphicsSpeed < 0.95) weak.push(`its graphics card is about ${one.graphicsSpeed.toFixed(1)} times as fast as a ${one.name}'s`);
+  if (one.graphicsSpeed === 0) weak.push("its graphics card is not in the tester's list, so you can set its speed in Settings");
+  $("ps5-warning").hidden = !weak.length || !likeConsole();
+  $("ps5-warning").textContent = weak.length ? "For the estimate: " + weak.join("; ") + ". A slower PC can make an app look worse than it is." : "";
+}
+
+function show(tab) {
+  if (!document.querySelector(`[data-page="${tab}"]`)) tab = "run";
+  for (const button of document.querySelectorAll("nav button")) button.setAttribute("aria-selected", button.dataset.tab === tab);
+  for (const page of document.querySelectorAll("[data-page]")) page.hidden = page.dataset.page !== tab;
+  $("picker").hidden = !["run", "live", "tests"].includes(tab);
+  if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
+  complain(null);
+  if (tab === "tests") loadTests().catch(complain);
+  if (tab === "reports") refresh().catch(complain);
+}
+
+async function refresh() {
+  state = await call("api/state");
+  $("engine").hidden = state.engine.ready;
+  $("engine-size").textContent = size(state.engine.size) + " to download, 400 MB on the drive";
+  if (!current()) app = state.apps.length ? state.apps[0].id : "";
+  $("app").replaceChildren(...state.apps.map(each => { const o = make("option", `${each.name} (${each.id})`); o.value = each.id; o.selected = each.id === app; return o; }));
+  if (!state.apps.length) $("app").append(make("option", "No app yet"));
+  const mine = current();
+  $("app-about").textContent = !mine ? "Add your app's folder: the one that goes into /data/homebrew on a console, with eboot.bin and sce_sys in it."
+    : mine.error ? mine.error : mine.folder + (mine.version ? ", version " + mine.version : "");
+  const pc = state.pc;
+  const times = value => value.toFixed(1) + " times";
+  $("ps5-about").textContent = `Eight cores${pc.coreSpeed > 1 ? ", slowed to a PS5's speed," : ""} and an estimate of how the app would do on a real one.`;
+  if (!$("model").options.length) for (const each of state.consoles) {
+    for (const list of [$("model"), $("set-hardware")]) { const o = make("option", list === $("model") ? each.name : "Like a " + each.name); o.value = each.id; list.append(o); }
+  }
+  $("run-about").textContent = !mine ? "" : mine.testFiles ? `${mine.testFiles} test file${mine.testFiles === 1 ? "" : "s"} in ${mine.tests}.` : "This app has no tests of its own yet. Quick test starts it, keeps it running and presses some buttons.";
+  const set = state.settings;
+  $("set-hardware").value = set.hardware; $("set-once").value = set.atOnce; $("set-core").value = set.coreSpeed; $("set-graphics").value = set.graphicsSpeed; $("set-keep").value = set.keepReports; $("set-engine").value = set.anyps5;
+  if (!document.querySelector("input[name=hardware]:checked")) pickHardware(set.hardware);
+  showModel();
+  $("set-core-about").textContent = `0: find out. Found: ${times(pc.coreSpeed)}${pc.cpuKnown ? "" : ", a guess, because this processor is not in the list"} (${pc.cpu}, ${pc.gigahertz} GHz measured).`;
+  $("set-graphics-about").textContent = pc.graphicsSpeed > 0 ? `0: find out. Found: about ${times(pc.graphicsSpeed)} (${pc.gpu}).` : `0: find out. ${pc.gpu || "The graphics card"} is not in the list; a Radeon RX 6700 is about 1.`;
+  $("about").textContent = `Version ${state.version}, with AnyPS5 ${state.engine.name}. Its files are in ${state.home}. ${pc.system}, ${pc.cpu}, ${pc.cores} cores, ${size(pc.memory)} of memory.`;
+  const program = state.program, windows = /^[A-Z]:/i.test(program);
+  $("agent-claude").textContent = `claude mcp add ps5test -- "${program}" mcp`;
+  $("agent-codex").textContent = `codex mcp add ps5test -- "${program}" mcp`;
+  $("agent-json").textContent = JSON.stringify({ mcpServers: { ps5test: { command: windows ? program.replaceAll("/", "\\") : program, args: ["mcp"] } } }, null, 2);
+  showReports(); buttons();
+}
+
+function buttons() {
+  const ready = state && state.engine.ready && !!current() && !current().error, busy = polling;
+  $("run").disabled = !ready || busy || !(current() && current().testFiles);
+  $("quick").disabled = $("open").disabled = !ready || busy;
+  $("check").disabled = !current() || busy;
+  $("install").disabled = busy;
+  $("forget").hidden = !current();
+  $("run").classList.toggle("main", !$("run").disabled); $("quick").classList.toggle("main", $("run").disabled && !$("quick").disabled);
+  $("live-start").disabled = !ready || live || busy;
+  for (const id of ["live-stop", "live-look", "live-step", "live-do"]) $(id).disabled = !live;
+  for (const button of $("pad").children) button.disabled = !live;
+  $("live-keep").disabled = !done.length;
+  $("test-run").disabled = !ready || busy;
+}
+
+const consoleName = id => (state.consoles.find(each => each.id === id) || { name: "PS5" }).name;
+
+// ---- Runs ----
+async function begin(path, body) {
+  await call(path, body); next = 0; jobId = 0; $("job-lines").textContent = "";
+  show("run"); if (!polling) poll();
+}
+async function poll() {
+  polling = true; buttons();
+  try {
+    while (true) {
+      const job = await call("api/job?from=" + next);
+      if (!job) break;
+      if (jobId && job.id !== jobId) { next = 0; $("job-lines").textContent = ""; jobId = job.id; continue; }
+      jobId = job.id; next = job.next; showJob(job);
+      if (!job.running) break;
+      await new Promise(done => setTimeout(done, 700));
+    }
+  } catch (error) { complain(error); }
+  polling = false;
+  try { await refresh(); } catch (error) { complain(error); }
+}
+function showJob(job) {
+  const kind = { run: "Testing ", check: "Checking ", open: "Open: ", setup: "Installing " }[job.kind];
+  $("job").hidden = false; $("job-title").textContent = kind + job.title; $("stop").hidden = !job.running;
+  const word = job.running ? "Running" : job.stopped ? "Stopped" : job.exitCode === 0 ? (job.kind === "run" ? "Passed" : "Done") : job.exitCode === 1 ? "Failed" : "Could not run";
+  $("job-state").textContent = word; $("job-state").className = "tag " + (job.running || job.stopped ? "" : job.exitCode === 0 ? "good" : "bad");
+  if (job.lines.length) { const box = $("job-lines"), end = box.scrollHeight - box.scrollTop - box.clientHeight < 30; box.textContent += job.lines.join("\n") + "\n"; if (end) box.scrollTop = box.scrollHeight; }
+  const now = job.lines.filter(line => /^\S/.test(line)).pop(); if (now) $("job-now").textContent = now; $("job-now").hidden = !job.running;
+  $("job-more").open = $("job-more").open || job.kind !== "run" || (!job.running && !job.results);
+  $("job-report").hidden = !job.results; $("job-link").href = `reports/${encodeURIComponent(job.report)}/`;
+  $("job-tests").replaceChildren(...(job.results ? job.results.tests.map(testLine) : []));
+}
+function testLine(test) {
+  const line = make("div", undefined, "line"), name = make("div", test.name, "name");
+  if (!test.passed) name.append(make("div", test.why, "more"));
+  if (test.measured) name.append(make("div", `${test.measured.fps.toFixed(1)} pictures a second${test.measured.slowestFps ? ", " + test.measured.slowestFps.toFixed(1) + " in the slowest second" : ""}. Busiest thread ${Math.round(test.measured.busiestThread * 100)} % of a core${test.measured.graphics >= 0 ? `, graphics card ${Math.round(test.measured.graphics * 100)} %` : ""}.`, "more"));
+  if (test.onPs5.verdict !== "unknown") { const row = make("div", undefined, "row"); row.style.marginTop = "6px"; row.append(make("span", "On a console, by estimate", "small soft"), make("span", test.onPs5.text, "tag " + test.onPs5.verdict)); name.append(row); }
+  line.append(make("span", test.passed ? "Passed" : "Failed", "tag " + (test.passed ? "good" : "bad")), name, make("span", (test.took / 1000).toFixed(1) + " s", "soft small"));
+  return line;
+}
+
+function showReports() {
+  if (!state.reports.length) { $("report-list").replaceChildren(make("h2", "No reports yet"), make("p", "Every run leaves one here, with pictures of the app.", "soft")); return; }
+  $("report-list").replaceChildren(...state.reports.map(report => {
+    const line = make("div", undefined, "line"), name = make("div", undefined, "name"), link = make("a", report.name + (report.version ? " " + report.version : ""));
+    link.href = `reports/${encodeURIComponent(report.id)}/`; link.target = "_blank";
+    name.append(link, make("div", `${report.when}, ${report.good} of ${report.tests} passed${report.hardware && report.hardware !== "pc" ? ", like a " + consoleName(report.hardware) : ""}${report.unfinished ? ", not finished" : ""}`, "more"));
+    const remove = make("button", "Delete", "link"); remove.setAttribute("aria-label", "Delete the report of " + report.when);
+    remove.onclick = async () => { if (!confirm(`Delete the report of ${report.when}? Its pictures and logs go with it.`)) return; try { await call("api/reports/delete", { id: report.id }); await refresh(); } catch (error) { complain(error); } };
+    line.append(make("span", report.passed ? "Passed" : "Failed", "tag " + (report.passed ? "good" : "bad")), name, remove);
+    return line;
+  }));
+}
+
+// ---- Choosing a folder ----
+let chosen = null;
+async function look(path) {
+  $("browse-error").hidden = true;
+  try {
+    const here = await call("api/folders?path=" + encodeURIComponent(path));
+    $("browse-path").value = here.path; $("browse-list").replaceChildren();
+    const entry = (name, to, mark) => { const button = make("button"); button.type = "button"; button.append(make("span", name)); if (mark) button.append(make("span", "PS5 app", "tag good")); button.onclick = () => look(to); $("browse-list").append(button); };
+    if (here.up) entry("↑ Up", here.up);
+    for (const each of here.entries) entry(each.name, each.path, each.app);
+    $("browse-ok").disabled = !here.path || (chosen.needsApp && !here.app);
+  } catch (error) { $("browse-error").textContent = error.message; $("browse-error").hidden = false; $("browse-ok").disabled = true; }
+}
+function choose(title, ok, needsApp, from, work) {
+  chosen = { needsApp, work }; $("browse-title").textContent = title; $("browse-ok").textContent = ok;
+  $("browse").showModal(); look(from);
+}
+$("browse-form").onsubmit = event => { event.preventDefault(); look($("browse-path").value); };
+$("browse-cancel").onclick = () => $("browse").close();
+$("browse-ok").onclick = async () => { try { await chosen.work($("browse-path").value); $("browse").close(); await refresh(); } catch (error) { $("browse-error").textContent = error.message; $("browse-error").hidden = false; } };
+
+// ---- Writing tests ----
+let files = [];
+async function loadTests(select) {
+  $("tests-both").hidden = $("tests-new").disabled = $("tests-folder").disabled = !current();
+  $("tests-where").textContent = current() ? "" : "Add an app first.";
+  if (!current()) return;
+  const found = await call("api/tests?app=" + encodeURIComponent(app)); files = found.files;
+  $("tests-where").textContent = "The tests of this app are in " + found.folder;
+  $("tests-files").replaceChildren(...files.map(file => { const button = make("button", file.name.replace(/\.ps5test$/i, "")); if (file.mistakes) button.append(make("span", "Mistakes", "tag bad")); button.onclick = () => edit(file, button); if (file.name === select) button.setAttribute("aria-current", "true"); return button; }));
+  if (!files.length) $("tests-files").append(make("p", "No test files yet.", "soft"));
+  if (!select) $("editor").hidden = true;
+}
+function edit(file, button) {
+  for (const each of $("tests-files").children) each.removeAttribute("aria-current");
+  if (button) button.setAttribute("aria-current", "true");
+  $("editor").hidden = false; $("test-name").value = file.name.replace(/\.ps5test$/i, ""); $("test-text").value = file.text; $("test-state").textContent = ""; mistakes(file.mistakes);
+}
+function mistakes(text) { $("test-mistakes").textContent = text; $("test-mistakes").hidden = !text; }
+let typing = 0;
+$("test-text").addEventListener("input", () => { clearTimeout(typing); $("test-state").textContent = "Not saved"; typing = setTimeout(async () => { try { mistakes((await call("api/tests/check", { name: $("test-name").value + ".ps5test", text: $("test-text").value })).mistakes); } catch (error) { complain(error); } }, 500); });
+async function save() {
+  const name = $("test-name").value;
+  const file = await call("api/tests/write", { app, name, text: $("test-text").value, anyway: true });
+  await loadTests(name.replace(/\.ps5test$/i, "") + ".ps5test"); $("test-state").textContent = "Saved"; await refresh(); return file.file;
+}
+
+// ---- Try it out ----
+let live = false, done = [], queue = Promise.resolve();
+const names = { cross: "✕", circle: "○", square: "□", triangle: "△", up: "↑", down: "↓", left: "←", right: "→", l1: "L1", r1: "R1", l2: "L2", r2: "R2", l3: "L3", r3: "R3", options: "Options", touchpad: "Touchpad" };
+for (const [button, sign] of Object.entries(names)) { const key = make("button", sign); key.setAttribute("aria-label", button); key.title = button; key.onclick = () => step("press " + button); $("pad").append(key); }
+const log = text => { $("live-log").textContent += text + "\n"; $("live-log").scrollTop = $("live-log").scrollHeight; };
+function tell(answer) {
+  for (const each of answer.steps) log((each.ok ? "✓ " : "✗ ") + each.step + (each.message ? "\n  " + each.message : ""));
+  for (const event of answer.events) if (["crash", "notice", "title", "warning"].includes(event.kind)) log("• " + event.text);
+  $("live-state").textContent = !answer.running ? "The app is closed." : answer.measured ? `${answer.measured.fps} pictures a second. ${answer.measured.verdict !== "unknown" ? answer.measured.onPs5 : ""}` : "";
+}
+async function picture() {
+  const answer = await fetch("api/live/picture?" + Date.now());
+  if (!answer.ok) { log("• No picture: " + (await answer.json()).error); return; }
+  const old = $("screen").src; $("screen").src = URL.createObjectURL(await answer.blob()); if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+}
+// One after the other, also when somebody presses faster than the app reads.
+function step(text) {
+  queue = queue.then(async () => { if (!live) return; complain(null); try { const answer = await call("api/live/do", { steps: text }); tell(answer); if (answer.steps.every(each => each.ok)) done.push(text); if (answer.running) await picture(); } catch (error) { complain(error); } buttons(); });
+  return queue;
+}
+$("live-form").onsubmit = event => { event.preventDefault(); const text = $("live-step").value.trim(); if (text) { $("live-step").value = ""; step(text); } };
+on("live-start", async () => {
+  $("live-log").textContent = ""; $("live-state").textContent = "Getting the app ready. The first time this takes a minute.";
+  try { const answer = await call("api/live/start", { app, setup: $("live-setup").value, hardware: hardware() }); live = true; done = [...$("live-setup").value.split("\n").filter(line => line.trim()), "start"]; tell(answer); if (answer.running) await picture(); }
+  catch (error) { $("live-state").textContent = ""; throw error; }
+});
+on("live-stop", async () => { await queue; tell(await call("api/live/stop", {})); live = false; });
+on("live-look", picture);
+on("live-keep", async () => { const text = "test What I did\n" + done.join("\n") + "\nexpect app\npicture at the end\n"; show("tests"); await loadTests(); edit({ name: "new", text, mistakes: "" }); $("test-state").textContent = "Not saved"; });
+
+// ---- The rest ----
+on("install", () => begin("api/setup", {}));
+on("run", () => begin("api/run", { app, hardware: hardware() }));
+on("quick", () => begin("api/run", { app, hardware: hardware(), quick: true }));
+on("check", () => begin("api/check", { app }));
+on("open", () => begin("api/open", { app }));
+on("stop", () => call("api/stop", {}));
+on("forget", async () => { await call("api/apps/forget", { app }); await refresh(); });
+on("add", () => choose("Choose your app's folder", "Add this app", true, "", async folder => { app = (await call("api/apps/add", { folder })).id; localStorage.setItem("app", app); }));
+on("tests-folder", () => choose("Choose the folder with this app's tests", "Use this folder", false, current().folder, async folder => { await call("api/apps/tests", { app, tests: folder }); await refresh(); await loadTests(); }));
+on("tests-new", () => edit({ name: "", text: "test Starts and shows something\nstart\nwait 2s\npicture start\n", mistakes: "" }));
+on("test-save", save);
+on("test-run", async () => { const file = await save(); await begin("api/run", { app, tests: [file], hardware: hardware() }); });
+$("app").onchange = async () => { app = $("app").value; localStorage.setItem("app", app); try { await refresh(); if (!$("tests-both").closest("section").hidden) await loadTests(); } catch (error) { complain(error); } };
+$("settings-form").onsubmit = async event => {
+  event.preventDefault(); complain(null); $("set-state").textContent = "";
+  try {
+    await call("api/settings", { hardware: $("set-hardware").value, atOnce: +$("set-once").value, coreSpeed: +$("set-core").value, graphicsSpeed: +$("set-graphics").value, keepReports: +$("set-keep").value, anyps5: $("set-engine").value.trim() });
+    await refresh(); pickHardware(state.settings.hardware); $("set-state").textContent = "Saved";
+  } catch (error) { complain(error); }
+};
+on("quit", async () => { await call("api/quit", {}); document.querySelector("main").replaceChildren(make("h2", "PS5 App Tester has ended"), make("p", "You can close this page.", "soft")); });
+$("guide").href = "guide";
+$("model").onchange = showModel;
+for (const each of document.querySelectorAll("input[name=hardware]")) each.onchange = showModel;
+for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.tab);
+refresh().then(() => { show(location.hash.slice(1) || "run"); poll(); }).catch(complain);
+</script>
+</body>
+</html>

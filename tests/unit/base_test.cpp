@@ -12,7 +12,9 @@
 #include "base/text.hpp"
 #include "base/zip.hpp"
 
+#include <atomic>
 #include <chrono>
+#include <mutex>
 #include <random>
 #include <thread>
 #include <vector>
@@ -21,6 +23,7 @@
 #include <windows.h>
 #else
 #include <csignal>
+#include <sys/stat.h>
 #endif
 
 namespace tester::testing
@@ -29,6 +32,19 @@ namespace
 {
 
 using Lines = std::vector<std::string>;
+
+// What a file takes on the drive, which is less than its size when it has holes.
+std::uint64_t room_taken(const fs::path &file)
+{
+#ifdef _WIN32
+    DWORD high = 0;
+    const DWORD low = GetCompressedFileSizeW(file.c_str(), &high);
+    return (static_cast<std::uint64_t>(high) << 32) | low;
+#else
+    struct stat info = {};
+    return ::stat(file.c_str(), &info) == 0 ? static_cast<std::uint64_t>(info.st_blocks) * 512 : 0;
+#endif
+}
 
 std::string joined(const Lines &lines)
 {
@@ -245,6 +261,45 @@ TEST(removes_a_link_but_not_what_it_leads_to)
     CHECK(remove_tree(temp / "never was there", &error));
 }
 
+TEST(empties_a_folder_at_once)
+{
+    TempFolder temp;
+    const fs::path drive = temp / "usb1";
+    constexpr int kFiles = 200;
+    const auto file = [&](int i) { return drive / "art" / (std::to_string(i) + ".txt"); };
+    for (int i = 0; i < kFiles; ++i)
+        REQUIRE(write_file(file(i), "text"));
+    // Another program reads it all the time. When one file is gone, so are those it looks for next.
+    std::atomic<bool> over = false;
+    std::atomic<int> rounds = 0;
+    std::atomic<int> halves = 0;
+    std::thread reader(
+        [&]
+        {
+            for (; !over; ++rounds)
+            {
+                bool gone = false;
+                std::string text;
+                for (int i = 0; i < kFiles; ++i)
+                {
+                    const bool there = read_file(file(i), &text);
+                    halves += gone && there ? 1 : 0;
+                    gone = gone || !there;
+                }
+            }
+        });
+    while (rounds < 2)
+        std::this_thread::yield();
+    std::string error;
+    const bool emptied = empty_folder(drive, temp / "aside", &error);
+    over = true;
+    reader.join();
+    REQUIRE_MESSAGE(emptied, error);
+    CHECK_EQUAL(halves.load(), 0);
+    CHECK(fs::is_directory(drive) && fs::is_empty(drive) && !fs::exists(temp / "aside"));
+    CHECK(empty_folder(temp / "never was there", temp / "aside", &error));
+}
+
 TEST(hides_where_a_folder_lies)
 {
     const TempFolder temp;
@@ -320,6 +375,25 @@ TEST(lays_folders_over_each_other)
     CHECK(fs::exists(temp / "to/only-a.txt"));
 }
 
+TEST(makes_a_file_large_without_taking_the_room)
+{
+    const TempFolder temp;
+    const fs::path film = temp / "films/a film.mkv";
+    std::string error;
+    std::string text;
+    REQUIRE(write_file(film, "begins"));
+    CHECK(size_file(film, 5000000000, &error));
+    CHECK_EQUAL(error, "");
+    CHECK_EQUAL(fs::file_size(film), 5000000000u);
+    CHECK(room_taken(film) < 1000000);
+    CHECK(size_file(film, 8, &error));
+    CHECK(read_file(film, &text) && text == std::string("begins\0\0", 8));
+    CHECK(size_file(temp / "new/empty.bin", 0, &error) &&
+          fs::file_size(temp / "new/empty.bin") == 0);
+    CHECK(!size_file(temp / "films", 10, &error)); // a folder
+    CHECK_CONTAINS(error, "cannot make ");
+}
+
 TEST(explains_a_file_it_cannot_read)
 {
     const TempFolder temp;
@@ -327,6 +401,21 @@ TEST(explains_a_file_it_cannot_read)
     std::string error;
     CHECK(!read_file(temp / "nothing.txt", &text, &error));
     CHECK_CONTAINS(error, "nothing.txt");
+}
+
+TEST(says_when_a_path_is_too_long_for_this_pc)
+{
+    const TempFolder temp;
+    const fs::path deep = temp / (std::string(120, 'a') + "/" + std::string(120, 'b'));
+    std::string error;
+    const bool wrote = write_file(deep / "game.bin", "a game", &error);
+#ifdef _WIN32
+    CHECK(!wrote);
+    CHECK_CONTAINS(error, "a shorter --home folder makes room");
+#else
+    CHECK(wrote);
+    CHECK_EQUAL(error, "");
+#endif
 }
 
 TEST(unpacks_a_zip)
@@ -449,6 +538,46 @@ TEST(explains_a_program_it_cannot_start)
     CHECK_CONTAINS(error, "not there.exe");
 }
 
+TEST(starts_programs_from_several_threads)
+{
+    // Each writes its programs anew and starts them right away, as test consoles that are made
+    // at the same time do.
+    const TempFolder temp;
+    std::mutex mutex;
+    std::vector<std::string> wrong;
+    const auto work = [&](int thread)
+    {
+        for (int i = 0; i < 25; ++i)
+        {
+            ProcessOptions options;
+            const std::string number = format("%d-%d", thread, i);
+#ifdef _WIN32
+            options.program = own_program();
+            options.arguments = {"child", "say", number};
+#else
+            options.program = temp / ("program-" + number);
+            write_file(options.program, "#!/bin/sh\necho " + number + "\n");
+            fs::permissions(options.program, fs::perms::owner_all);
+#endif
+            std::string printed;
+            std::string error;
+            int code = -1;
+            if (run_program(options, 20000, &printed, &code, &error) && code == 0 &&
+                trim(printed) == number)
+                continue;
+            const std::lock_guard lock(mutex);
+            wrong.push_back(number + ": " + error + printed);
+        }
+    };
+    {
+        std::vector<std::jthread> threads;
+        for (int thread = 0; thread < 4; ++thread)
+            threads.emplace_back(work, thread);
+    }
+    for (const std::string &each : wrong)
+        check(false, __FILE__, __LINE__, each);
+}
+
 TEST(ends_a_program_that_takes_too_long)
 {
     ProcessOptions options;
@@ -511,6 +640,58 @@ TEST(reads_lines_from_a_socket)
     CHECK(peer.send_all("still answers\n"));
     LineReader back(client);
     CHECK(back.next(&line) && line == "still answers");
+}
+
+TEST(gives_each_address_ports_of_its_own)
+{
+    Socket first;
+    Socket second;
+    std::string error;
+    REQUIRE_MESSAGE(first.listen(0, &error), error);
+    const int port = first.port();
+    REQUIRE_MESSAGE(second.listen(port, &error, kThisPc + 1), error);
+    CHECK_EQUAL(second.port(), port);
+    Socket client;
+    REQUIRE_MESSAGE(client.connect(port, &error, kThisPc + 1), error);
+    CHECK(second.readable(1000));
+    CHECK(!first.readable(0));
+    Socket third;
+    CHECK(!third.listen(port, &error, kThisPc + 1));
+    CHECK_CONTAINS(error, "cannot listen on 127.0.0.2:");
+    CHECK(!third.connect(port, &error, kThisPc + 2));
+    CHECK_CONTAINS(error, "nothing answers on 127.0.0.3:");
+    CHECK_EQUAL(show_address(0x0A0203FF), "10.2.3.255");
+}
+
+TEST(writes_to_a_program)
+{
+    ProcessOptions options;
+    options.program = own_program();
+    options.arguments = {"child", "echo"};
+    options.pipe = true;
+    options.input = true;
+    Process process;
+    std::string error;
+    REQUIRE_MESSAGE(process.start(options, &error), error);
+    CHECK(process.write("one\ntwo\n"));
+    process.close_input();
+    std::string printed;
+    char buffer[256];
+    while (const std::size_t got = process.read(buffer, sizeof(buffer)))
+        printed.append(buffer, got);
+    CHECK_EQUAL(replace_all(printed, "\r", ""), "<one>\n<two>\n");
+    CHECK(process.wait(10000));
+    CHECK(!process.write("three\n")); // nobody is there any more, and we still are
+}
+
+TEST(writes_bytes_as_base64)
+{
+    CHECK_EQUAL(base64(""), "");
+    CHECK_EQUAL(base64("f"), "Zg==");
+    CHECK_EQUAL(base64("fo"), "Zm8=");
+    CHECK_EQUAL(base64("foo"), "Zm9v");
+    CHECK_EQUAL(base64("foobar"), "Zm9vYmFy");
+    CHECK_EQUAL(base64("\xFF\xFE"), "//4=");
 }
 
 } // namespace tester::testing

@@ -163,6 +163,18 @@ void run_main(void *)
     std::string name = world().name;
     char *arguments[] = {name.data(), nullptr};
     char *environment[] = {nullptr};
+    if (!knows_firmware(g_image->start_up))
+    {
+        const std::uint32_t firmware = world().firmware;
+        world().note(Kind::crash,
+                     world().name +
+                         format(" does not start on firmware %x.%02x: the start-up code that the "
+                                "payload SDK put into it does not know this firmware. A console's "
+                                "loader takes it all the same, and it ends before its main(). "
+                                "Build it with an SDK that knows the firmware",
+                                firmware >> 24, (firmware >> 16) & 0xFF));
+        finish(126);
+    }
     for (const Plain function : g_image->first)
         function();
     const int code = g_image->main(1, arguments, environment);
@@ -179,6 +191,7 @@ int run_helper(const std::vector<std::string> &arguments)
     std::string token;
     std::int64_t port = 0;
     std::int64_t firmware = 0;
+    std::int64_t address = kThisPc;
     for (std::size_t i = 0; i < arguments.size(); ++i)
     {
         const std::string &name = arguments[i];
@@ -195,6 +208,8 @@ int run_helper(const std::vector<std::string> &arguments)
             world().app = value;
         else if (name == "--firmware")
             parse_number(value, &firmware);
+        else if (name == "--address")
+            parse_number(value, &address);
         else if (name == "--open-network")
         {
             world().open_network = true;
@@ -208,6 +223,7 @@ int run_helper(const std::vector<std::string> &arguments)
         ++i;
     }
     world().firmware = static_cast<std::uint32_t>(firmware);
+    world().address = static_cast<std::uint32_t>(address);
 #ifdef _WIN32
     _setmode(_fileno(stdout), _O_BINARY); // what a helper prints is passed on as it is
 #endif

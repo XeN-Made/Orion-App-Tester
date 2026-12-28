@@ -17,6 +17,7 @@
 #include "console/web.hpp"
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <list>
@@ -41,7 +42,8 @@ struct Drive
 {
     std::string path; // "/mnt/usb0"; "/data" is the console's own
     std::uint64_t size = 0;
-    std::uint64_t available = 0;
+    std::uint64_t available = 0; // what helpers write takes of it, until it is full
+    bool full = false;           // a helper has met its end, and the report says so
 };
 
 struct ConsoleSettings
@@ -52,6 +54,7 @@ struct ConsoleSettings
     std::uint32_t firmware = 0x10010000; // 10.01
     bool loader = true;
     int loader_port = kLoaderPort;
+    std::uint32_t address = kThisPc; // where its loader and its servers are found on this PC
     bool open_network = false;
     std::vector<Drive> drives;
     fs::path runner; // the program that runs helpers; empty: this one
@@ -127,6 +130,7 @@ class Console
         Process process;
         std::mutex process_mutex;     // reading its output needs none; ending it does
         std::unique_ptr<Socket> line; // to the helper; under mutex_
+        bool talking = false;         // more may come on that line; under mutex_
     };
     struct Game
     {
@@ -153,7 +157,12 @@ class Console
                                     const std::vector<std::string> &question);
     std::int64_t start_title(const std::string &helper, const std::string &title,
                              std::vector<std::string> arguments);
-    std::vector<std::string> space_of(const std::string &path) const;
+    std::vector<std::string> space_of(const std::string &path);
+    // The test's drive a path is on; null for one the test says nothing of. With the lock held.
+    Drive *drive_of(const std::string &path);
+    std::uint64_t take_room(const std::string &path, std::uint64_t bytes,
+                            const std::string &helper);
+    void give_room(const std::string &path, std::uint64_t bytes);
     int in_front();
     bool title_known(const std::string &title) const;
     std::string name_of_title(const std::string &title) const;
@@ -167,6 +176,7 @@ class Console
     Socket loader_;
     Socket line_;
 
+    std::condition_variable heard_;                    // a helper does not talk any more
     mutable std::mutex mutex_;                         // everything below
     std::map<std::string, std::string> known_helpers_; // SHA-256 to the name in the app's folder
     std::list<Helper> helpers_;

@@ -11,12 +11,24 @@
 #include "report/report.hpp"
 #include "script/runner.hpp"
 #include "script/script.hpp"
+#include "script/spread.hpp"
+#include "service/desk.hpp"
+#include "service/mcp.hpp"
+#include "service/settings.hpp"
+#include "service/web_ui.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <ctime>
 #include <exception>
+#include <iostream>
+#include <mutex>
+#include <set>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace tester
 {
@@ -25,21 +37,33 @@ namespace
 
 constexpr const char *kUsage = R"(ps5test - tests a PS5 homebrew app on this PC
 
-  ps5test run <app folder> <tests>...     run tests: files, or folders of *.ps5test files
+  ps5test ui                              the tester in your browser
+  ps5test run <app folder> [tests]...     run tests: files, or folders of *.ps5test files;
+                                          without any, three quick ones that suit every app
   ps5test check <app folder>              look at the package without running it
   ps5test open <app folder> [test file]   try the app by hand, set up as the file's first test
   ps5test setup --from <folder>           install AnyPS5 from its two release files
   ps5test setup --download                fetch these two files from AnyPS5's own page first
+  ps5test mcp                             the tester for an AI agent, which starts this itself
 
 The app folder is the one that goes to /data/homebrew on a console: eboot.bin, sce_sys, ...
 
+  --hardware <which>       ps5, ps5-slim or ps5-pro: only eight cores, slowed to that console's
+                           speed, and an estimate of how the app would do on one;
+                           pc: all this PC has (the usual)
   --report <folder>        where the results go (ps5test-report)
   --only <text>            only the tests with this in their name
+  --at-once <number>       run this many tests at the same time, each on a console of its own
   --define <name>=<value>  the value of ${name} in the tests; ${app} is the app folder
   --accept                 keep the pictures of this run as the ones to compare with
   --anyps5 <folder>        use this AnyPS5 build (its relinker and libs), not the release
   --home <folder>          the tester's own folder
   --quiet                  print only the results
+  --port <number>          for ui: the port of the page
+  --network                for ui: let other computers in your network use the page as well
+  --no-browser             for ui: only print the address
+
+Settings made in the browser hold here too; an option goes before them.
 
 Exit code: 0 all passed, 1 something failed, 2 the tests could not run.
 )";
@@ -53,6 +77,12 @@ struct Options
     fs::path engine;
     fs::path from;
     std::string only;
+    std::string hardware; // empty: what the settings say, and the same for at_once
+    int at_once = 0;
+    int port = 0;
+    bool network = false;
+    bool no_browser = false;
+    Settings settings;
     Defines defines;
     bool download = false;
     bool accept = false;
@@ -84,11 +114,14 @@ bool read_options(const std::vector<std::string> &arguments, Options *options, s
             options->words.push_back(name);
             continue;
         }
-        if (name == "--download" || name == "--accept" || name == "--quiet")
+        if (name == "--download" || name == "--accept" || name == "--quiet" ||
+            name == "--network" || name == "--no-browser")
         {
-            (name == "--download" ? options->download
-             : name == "--accept" ? options->accept
-                                  : options->quiet) = true;
+            (name == "--download"  ? options->download
+             : name == "--accept"  ? options->accept
+             : name == "--quiet"   ? options->quiet
+             : name == "--network" ? options->network
+                                   : options->no_browser) = true;
             continue;
         }
         if (name == "--help" || name == "-h" || name == "--version")
@@ -124,6 +157,35 @@ bool read_options(const std::vector<std::string> &arguments, Options *options, s
             options->from = path_of(value);
         else if (name == "--only")
             options->only = value;
+        else if (name == "--at-once")
+        {
+            std::int64_t number = 0;
+            if (!parse_number(value, &number) || number < 1 || number > kMostAtOnce)
+            {
+                *error = format("--at-once wants a number from 1 to %d", kMostAtOnce);
+                return false;
+            }
+            options->at_once = static_cast<int>(number);
+        }
+        else if (name == "--hardware")
+        {
+            options->hardware = lower(value);
+            if (!is_hardware(options->hardware))
+            {
+                *error = std::string("--hardware is ") + kHardwareNames;
+                return false;
+            }
+        }
+        else if (name == "--port")
+        {
+            std::int64_t number = 0;
+            if (!parse_number(value, &number) || number < 1 || number > 65535)
+            {
+                *error = "--port wants a number from 1 to 65535";
+                return false;
+            }
+            options->port = static_cast<int>(number);
+        }
         else if (name == "--define")
         {
             const std::size_t at = value.find('=');
@@ -251,6 +313,40 @@ class Command
         return kCouldNotRun;
     }
 
+    int ui()
+    {
+        std::string error;
+        Desk desk({home_, options_.program, {}});
+        if (!desk.open(&error))
+            return complain(error);
+        WebUiOptions options;
+        options.port = options_.port;
+        options.network = options_.network;
+        options.ready = [&](const std::string &address)
+        {
+            say("PS5 App Tester is open in your browser. If it is not, open this address:\n\n  " +
+                address + "\n");
+            if (options_.network)
+                say("Whoever has this address can run programs on this PC with your rights, and "
+                    "what goes\nover the network can be read there. Use it only in a network you "
+                    "trust.\n");
+            say("Leave this window open while you use it. Ctrl+C ends it.");
+            if (!options_.no_browser)
+                open_browser(address);
+        };
+        return serve_web_ui(desk, options, &error) ? kAllWell : complain(error);
+    }
+
+    int mcp()
+    {
+        std::string error;
+        Desk desk({home_, options_.program, {}});
+        if (!desk.open(&error))
+            return complain(error);
+        serve_agents(desk, std::cin, std::cout);
+        return kAllWell;
+    }
+
     int check()
     {
         std::string error;
@@ -282,10 +378,21 @@ class Command
     {
         const auto began = std::chrono::steady_clock::now();
         std::string error;
-        std::vector<Test> tests;
+        const Ps5Model *const console = console_called(options_.hardware);
+        if (console != nullptr && options_.at_once > 1)
+        {
+            say("Like a PS5 the tests run one after the other: side by side they would "
+                "take each other's speed.");
+            options_.at_once = 1;
+        }
+        // One set for each test console, with its address filled in.
+        std::vector<std::vector<Test>> tests(static_cast<std::size_t>(options_.at_once));
         HomeLock lock;
-        if (!open_package(&error) || !open_tests(&tests, &error))
+        if (!open_package(&error))
             return complain(error);
+        for (int number = 1; number <= options_.at_once; ++number)
+            if (!open_tests(number, &tests[static_cast<std::size_t>(number) - 1], &error))
+                return complain(error);
         if (lies_in(options_.report, package_.folder))
             return complain("the results cannot go into the app's own folder, where they would "
                             "become a part of it; give another folder with --report");
@@ -295,29 +402,55 @@ class Command
         RunResult result;
         result.app = package_;
         result.when = time_now();
-        result.planned = tests.size();
+        result.planned = tests.front().size();
+        result.at_once = options_.at_once =
+            std::min(options_.at_once, static_cast<int>(result.planned));
         result.engine = options_.program.empty() ? home_.engine_name() : "";
         result.findings = check_package(package_, folders().imports());
-        const RunOptions options = run_options();
-        for (std::size_t i = 0; i < tests.size(); ++i)
+        result.hardware = hardware_ = hardware_for(options_.settings, options_.hardware);
+        if (console != nullptr)
+            say(std::string("Like a ") + console->name + ": " + profile_text(hardware_));
+        std::vector<Place> places;
+        for (const Test &test : tests.back())
+            places.push_back(place_of(test));
+        std::mutex mutex;                 // the result, the report and what is said about them
+        std::vector<std::size_t> numbers; // of the tests in the result
+        bool written = true;
+        const auto work = [&](std::size_t number, int console)
         {
-            if (!options_.quiet)
-                say(format("\nTest %zu of %zu: ", i + 1, tests.size()) + tests[i].name);
-            result.tests.push_back(run_test(tests[i], options,
-                                            format("%02zu-", i + 1) + file_name_for(tests[i].name),
-                                            !options_.quiet));
-            const TestResult &test = result.tests.back();
-            if (!options_.quiet)
-                say(test.passed ? "Passed" : "Failed: " + test.why);
+            const Test &test = tests[static_cast<std::size_t>(console) - 1][number];
+            // Told as it happens, unless that would be several stories mixed up.
+            const bool live = !options_.quiet && options_.at_once == 1;
+            if (live)
+                say(format("\nTest %zu of %zu: ", number + 1, places.size()) + test.name);
+            RunOptions options = run_options();
+            options.console = console;
+            TestResult done = run_test(
+                test, options, format("%02zu-", number + 1) + file_name_for(test.name), live);
+
+            const std::lock_guard one_at_a_time(mutex);
+            if (live)
+                say(done.passed ? "Passed" : "Failed: " + done.why);
+            else if (!options_.quiet)
+                say(format("%4zu of %zu", numbers.size() + 1, places.size()) + result_text(done));
             if (result.pc.empty())
-                result.pc = test.pc;
+                result.pc = done.pc;
+            // In their order in the files, whichever ends first.
+            const auto at = std::lower_bound(numbers.begin(), numbers.end(), number);
+            result.tests.insert(result.tests.begin() + (at - numbers.begin()), std::move(done));
+            numbers.insert(at, number);
             result.took = std::chrono::duration_cast<std::chrono::milliseconds>(
                               std::chrono::steady_clock::now() - began)
                               .count();
             // After each test, so that a run that is stopped still leaves what it knows.
-            if (!write_report(result, options_.report, &error))
-                return complain(error);
-        }
+            written = write_report(result, options_.report, &error) && written;
+            return written;
+        };
+        if (options_.at_once > 1 && !options_.quiet)
+            say(format("\n%zu tests, %d at once", places.size(), options_.at_once));
+        spread(places, options_.at_once, work);
+        if (!written)
+            return complain(error);
         std::error_code code;
         say("\n" + report_text(result) +
             "Report: " + text_of(fs::absolute(options_.report / "index.html", code)));
@@ -329,12 +462,14 @@ class Command
         std::string error;
         std::vector<Test> tests;
         HomeLock lock;
-        if (!open_package(&error) || (options_.words.size() > 2 && !open_tests(&tests, &error)) ||
+        if (!open_package(&error) ||
+            (options_.words.size() > 2 && !open_tests(1, &tests, &error)) ||
             !lock.take(home_, &error) || !make_ready(&error))
             return complain(error);
         const fs::path logs = folders().root / "logs";
         if (!remove_tree(logs, &error))
             return complain(error);
+        hardware_ = hardware_for(options_.settings, options_.hardware);
         RunOptions options = run_options();
         options.report = folders().root;
         if (!open_app(tests.empty() ? Test() : tests.front(), options, "logs", &error))
@@ -357,18 +492,30 @@ class Command
         return false;
     }
 
-    bool open_tests(std::vector<Test> *tests, std::string *error)
+    // The tests as they are for one of the test consoles.
+    bool open_tests(int console, std::vector<Test> *tests, std::string *error) const
     {
         std::vector<std::string> wrong;
-        options_.defines.try_emplace("app", text_of(package_.folder));
+        std::set<std::string> used;
+        Defines defines = options_.defines;
+        defines.try_emplace("app", text_of(package_.folder));
+        if (!package_.version.empty())
+            defines.try_emplace("version", package_.version);
+        defines.try_emplace("address", show_address(address_of(console)));
         for (std::size_t i = 2; i < options_.words.size(); ++i)
         {
             const std::vector<fs::path> files = test_files(path_of(options_.words[i]));
             if (files.empty())
                 wrong.push_back("there are no *.ps5test files in " + options_.words[i]);
             for (const fs::path &file : files)
-                read_tests(file, options_.defines, tests, &wrong);
+                read_tests(file, defines, tests, &wrong, &used);
         }
+        if (options_.words.size() == 2 && options_.words[0] == "run")
+            parse_tests(quick_tests(), "quick tests", defines, tests, &wrong, &used);
+        for (const auto &[name, value] : options_.defines)
+            if (wrong.empty() && !used.contains(name))
+                wrong.push_back("nothing in them has ${" + name + "}: --define " + name + "=" +
+                                value + " changes nothing");
         if (!wrong.empty())
         {
             *error = "the tests have mistakes in them; nothing was run";
@@ -380,17 +527,28 @@ class Command
                       { return !contains(lower(test.name), lower(options_.only)); });
         if (!tests->empty())
             return true;
-        *error = options_.words.size() < 3
-                     ? std::string("which tests? Write \"ps5test run <app folder> <test file>\"")
-                     : "no test has \"" + options_.only + "\" in its name";
+        *error = "no test has \"" + options_.only + "\" in its name";
         return false;
     }
 
     bool make_ready(std::string *error) const
     {
         const bool convert = options_.program.empty();
-        return (!convert || engine_ready(home_, error)) &&
-               prepare_app(home_, package_, folders(), convert, say, error);
+        if ((convert && !engine_ready(home_, error)) ||
+            !prepare_app(home_, package_, folders(), convert, say, error))
+            return false;
+        // A new test console gets the shaders the first one has. Without them the app would be
+        // slow in the first test there.
+        const fs::path shaders = folders().shaders;
+        std::error_code code;
+        for (int console = 2; console <= options_.at_once && fs::exists(shaders, code); ++console)
+        {
+            const AppFolders other(folders().root, console);
+            if (!fs::exists(other.shaders, code) &&
+                !copy_tree(shaders, other.shaders, nullptr, error))
+                return false;
+        }
+        return true;
     }
 
     RunOptions run_options() const
@@ -401,13 +559,57 @@ class Command
         options.program = options_.program;
         options.report = options_.report;
         options.accept = options_.accept;
+        options.hardware = hardware_;
         return options;
     }
 
     Options options_;
     Home home_;
     Package package_;
+    Hardware hardware_;
 };
+
+// Whether somebody has double-clicked the program: then its window is its own, and there is
+// nobody who could read how to use it before that window goes.
+bool opened_by_a_click()
+{
+#ifdef _WIN32
+    DWORD others[2];
+    // A script or an agent that starts us without a window takes what we print.
+    return GetConsoleProcessList(others, 2) == 1 &&
+           GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) == FILE_TYPE_CHAR;
+#else
+    return false;
+#endif
+}
+
+int run_verb(Options options)
+{
+    std::string error;
+    const std::string verb = options.words[0];
+    if (!load_settings({options.home, {}}, &options.settings, &error))
+        return complain(error);
+    if (options.engine.empty() && verb != "setup")
+        options.engine = options.settings.engine;
+    if (options.hardware.empty())
+        options.hardware = options.settings.hardware;
+    if (options.at_once == 0)
+        options.at_once = options.settings.at_once;
+    Command command(std::move(options));
+    if (verb == "run")
+        return command.run();
+    if (verb == "ui")
+        return command.ui();
+    if (verb == "mcp")
+        return command.mcp();
+    if (verb == "check")
+        return command.check();
+    if (verb == "open")
+        return command.open();
+    if (verb == "setup")
+        return command.setup();
+    return complain("there is no \"" + verb + "\"; \"ps5test --help\" lists what there is");
+}
 
 int run_words(const std::vector<std::string> &arguments)
 {
@@ -420,22 +622,23 @@ int run_words(const std::vector<std::string> &arguments)
         say(std::string("ps5test ") + PS5TEST_VERSION + ", for AnyPS5 " + anyps5_release().version);
         return kAllWell;
     }
+    if (options.words.empty() && !options.help && opened_by_a_click())
+    {
+        options.words = {"ui"};
+        const int code = run_verb(std::move(options));
+        if (code != kAllWell) // the window would take the reason with it
+        {
+            say("\nPress Enter to close this window.");
+            std::getline(std::cin, error);
+        }
+        return code;
+    }
     if (options.help || options.words.empty())
     {
         std::printf("%s", kUsage);
         return options.help ? kAllWell : kCouldNotRun;
     }
-    const std::string verb = options.words[0];
-    Command command(std::move(options));
-    if (verb == "run")
-        return command.run();
-    if (verb == "check")
-        return command.check();
-    if (verb == "open")
-        return command.open();
-    if (verb == "setup")
-        return command.setup();
-    return complain("there is no \"" + verb + "\"; \"ps5test --help\" lists what there is");
+    return run_verb(std::move(options));
 }
 
 } // namespace

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -97,14 +98,30 @@ bool same_file(const fs::directory_entry &from, const fs::path &to)
     return !code && apart < std::chrono::seconds(2) && apart > std::chrono::seconds(-2);
 }
 
+// Windows takes only so long a path, and calls a longer one a path it cannot find. A console
+// takes 1,023 characters, so a test's deep folder can be too much together with the home folder.
+std::string if_too_long([[maybe_unused]] const fs::path &file)
+{
+#ifdef _WIN32
+    constexpr std::size_t kLongest = MAX_PATH - 1;
+    constexpr std::size_t kLongestFolder = MAX_PATH - 13; // room for a file's name of the old kind
+    const std::size_t length = file.native().size();
+    if (length > kLongest || file.parent_path().native().size() > kLongestFolder)
+        return format(" (its path has %zu characters, and Windows takes %zu: a shorter --home "
+                      "folder makes room)",
+                      length, kLongest);
+#endif
+    return {};
+}
+
 bool copy_one(const fs::path &from, const fs::path &to, Copied *copied, std::string *error)
 {
     std::error_code code;
     fs::copy_file(from, to, fs::copy_options::overwrite_existing, code);
     if (code)
     {
-        set_error(error,
-                  "cannot copy " + text_of(from) + " to " + text_of(to) + ": " + explain(code));
+        set_error(error, "cannot copy " + text_of(from) + " to " + text_of(to) + ": " +
+                             explain(code) + if_too_long(to));
         return false;
     }
 #ifdef _WIN32
@@ -348,7 +365,7 @@ bool read_file(const fs::path &path, std::string *out, std::string *error)
     CloseHandle(file);
     return ok;
 #else
-    std::FILE *file = std::fopen(path.c_str(), "rb");
+    std::FILE *file = std::fopen(path.c_str(), "rbe"); // e: not for the programs we start
     if (file == nullptr)
     {
         set_error(error, "cannot read " + text_of(path) + ": " +
@@ -378,11 +395,11 @@ bool write_file(const fs::path &path, std::string_view bytes, std::string *error
 #ifdef _WIN32
     std::FILE *file = _wfopen(part.c_str(), L"wb");
 #else
-    std::FILE *file = std::fopen(part.c_str(), "wb");
+    std::FILE *file = std::fopen(part.c_str(), "wbe");
 #endif
     if (file == nullptr)
     {
-        set_error(error, "cannot write " + text_of(path));
+        set_error(error, "cannot write " + text_of(path) + if_too_long(part));
         return false;
     }
     const bool wrote = std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size();
@@ -406,6 +423,43 @@ bool write_file(const fs::path &path, std::string_view bytes, std::string *error
     std::error_code ignored;
     fs::remove(part, ignored);
     return false;
+}
+
+bool size_file(const fs::path &path, std::uint64_t size, std::string *error)
+{
+    std::error_code code;
+    if (path.has_parent_path())
+        fs::create_directories(path.parent_path(), code);
+    code.clear();
+#ifdef _WIN32
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                    OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    LARGE_INTEGER end = {};
+    end.QuadPart = static_cast<LONGLONG>(size);
+    DWORD unused = 0;
+    // Marked so first, or Windows sets all of the room aside.
+    if (file != INVALID_HANDLE_VALUE)
+        DeviceIoControl(file, FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &unused, nullptr);
+    if (file == INVALID_HANDLE_VALUE || SetFilePointerEx(file, end, nullptr, FILE_BEGIN) == 0 ||
+        SetEndOfFile(file) == 0)
+        code.assign(static_cast<int>(GetLastError()), std::system_category());
+    if (file != INVALID_HANDLE_VALUE)
+        CloseHandle(file);
+#else
+    if (std::FILE *file = std::fopen(path.c_str(), "ab"); file != nullptr)
+    {
+        std::fclose(file);
+        fs::resize_file(path, size, code);
+    }
+    else
+    {
+        code.assign(errno, std::generic_category());
+    }
+#endif
+    if (code)
+        set_error(error, "cannot make " + text_of(path) + " " + show_size(size) +
+                             " large: " + explain(code) + if_too_long(path));
+    return !code;
 }
 
 bool copy_tree(const fs::path &from, const fs::path &to, Copied *copied, std::string *error)
@@ -439,6 +493,35 @@ bool sync_trees(const std::vector<fs::path> &from, const fs::path &to, Copied *c
                 std::string *error)
 {
     return copy_folders(from, to, true, copied, error);
+}
+
+bool empty_folder(const fs::path &folder, const fs::path &aside, std::string *error)
+{
+    if (is_link(folder))
+        return remove_tree(folder, error);
+    std::error_code code;
+    std::vector<fs::path> entries;
+    for (const fs::directory_entry &entry : fs::directory_iterator(folder, code))
+        entries.push_back(entry.path());
+    code.clear();
+    if (!remove_tree(aside, error))
+        return false;
+    fs::create_directories(aside, code);
+    for (const fs::path &entry : entries)
+    {
+        // Windows moves no folder while a file in it is open: a moment later none is.
+        for (int attempt = 0; attempt < 3000; ++attempt)
+        {
+            fs::rename(entry, aside / entry.filename(), code);
+            if (!code)
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        // One is held open all the time: then the others go as they can.
+        if (code && !remove_tree(entry, error))
+            return false;
+    }
+    return remove_tree(aside, error);
 }
 
 bool lies_in(const fs::path &path, const fs::path &folder)

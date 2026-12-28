@@ -77,6 +77,7 @@ bool read_web_request(Socket &peer, const std::atomic<bool> &stopping, WebReques
     while (text.size() < end + 4 + static_cast<std::size_t>(length))
         if (!more(peer, stopping, &text))
             return false;
+    request->body = text.substr(end + 4, static_cast<std::size_t>(length));
     return true;
 }
 

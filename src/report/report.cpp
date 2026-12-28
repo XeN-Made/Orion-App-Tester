@@ -126,6 +126,57 @@ std::string file_of(const TestResult &test)
     return text_of(path_of(test.file).filename());
 }
 
+std::string percent(double part)
+{
+    return format("%.0f %%", part * 100.0);
+}
+
+// The figures in words, for the page and for a terminal.
+std::vector<std::pair<std::string, std::string>> figures(const Measured &measured)
+{
+    std::vector<std::pair<std::string, std::string>> out;
+    if (!measured.any())
+        return out;
+    out.emplace_back("Pictures", format("%.1f a second", measured.speed()) +
+                                     (measured.slowest > 0.0
+                                          ? format("; %.1f in the slowest second", measured.slowest)
+                                          : std::string()));
+    if (measured.cores > 0.0)
+        out.emplace_back("Processor",
+                         "the busiest thread " + percent(measured.busiest) +
+                             format(" of a core, all together %.1f cores", measured.cores));
+    if (measured.graphics >= 0.0)
+        out.emplace_back("Graphics", percent(measured.graphics) + " busy");
+    if (measured.memory != 0)
+        out.emplace_back("Memory", show_size(measured.memory) +
+                                       (measured.graphics_memory != 0
+                                            ? " and " + show_size(measured.graphics_memory) +
+                                                  " on the graphics card"
+                                            : std::string()) +
+                                       ", with AnyPS5's own");
+    if (measured.ran < 0.999)
+        out.emplace_back("Slowed", "it ran " + percent(measured.ran) +
+                                       " of the time, to be as fast as on a PS5's processor");
+    return out;
+}
+
+std::string speed_page(const TestResult &test)
+{
+    const auto rows = figures(test.measured);
+    if (rows.empty())
+        return "";
+    std::string out = "<h3>Speed and load</h3>\n";
+    if (test.judgement.kind != Judgement::Kind::unknown)
+        out += "<p><strong>" + html_escape(test.judgement.text) + "</strong></p>\n";
+    out += "<table>\n";
+    for (const auto &[name, text] : rows)
+        out += "<tr><td class=\"kind\">" + name + "</td><td>" + html_escape(text) + "</td></tr>\n";
+    out += "</table>\n";
+    for (const std::string &note : test.judgement.notes)
+        out += "<p class=\"soft\" style=\"margin:8px 0 0\">" + html_escape(note) + "</p>\n";
+    return out;
+}
+
 std::string test_page(const TestResult &test)
 {
     std::string out =
@@ -155,6 +206,7 @@ std::string test_page(const TestResult &test)
                    ", after " + seconds(picture.at) + "</figcaption></figure>\n";
         out += "</div>\n";
     }
+    out += speed_page(test);
     if (!test.missing.empty())
     {
         out += "<h3>Functions the app called and AnyPS5 does not have</h3><p>";
@@ -191,9 +243,14 @@ std::string page(const RunResult &run)
            (run.app.version.empty() ? "" : ", version " + html_escape(run.app.version)) +
            ". Tested " + html_escape(run.when) +
            (run.pc.empty() ? "" : " on " + html_escape(run.pc)) + ".</p>\n";
+    if (run.hardware.console != nullptr)
+        out += "<p class=\"soft\">Like a " + std::string(run.hardware.console->name) + ": " +
+               html_escape(profile_text(run.hardware)) + "</p>\n";
     out += std::string("<div class=\"verdict ") + (run.passed() ? "good" : "bad") + "\"><strong>" +
            word_for(run) + "</strong><span>" + html_escape(verdict(run)) + "</span><span>" +
-           show_duration(run.took) + "</span></div>\n";
+           show_duration(run.took) +
+           (run.at_once > 1 ? format(", %d tests at once", run.at_once) : std::string()) +
+           "</span></div>\n";
     if (!run.tests.empty())
         out += "<h2>Tests</h2>\n";
     for (const bool good : {false, true}) // what needs a look comes first
@@ -212,8 +269,15 @@ std::string page(const RunResult &run)
     out += "<h2>What this does not tell you</h2><p>These tests ran on a PC, not on a console. A "
            "pass here means that the app does what its tests say "
            "with stand-ins for the console. Still to be checked on a real one:</p><ul>"
-           "<li>Its speed and its memory use. A frame rate from a PC says nothing about a "
-           "console.</li>"
+           "<li>" +
+           std::string(
+               run.hardware.console != nullptr
+                   ? "Its real speed. The app ran as on a PS5's processor and the rest was "
+                     "worked out, which is an estimate: a console's memory, graphics and drive "
+                     "work differently, and AnyPS5 takes time that a console does not."
+                   : "Its speed and its memory use. These figures are from this PC at its own "
+                     "speed; the PS5 profile comes closer.") +
+           "</li>"
            "<li>What a console refuses an app: its sandbox, its rights, its limits. The tester "
            "knows some of these rules, listed above when they apply.</li>"
            "<li>Installing packages, and starting real games: the games in these tests are "
@@ -224,6 +288,19 @@ std::string page(const RunResult &run)
            (run.engine.empty() ? "" : ", with AnyPS5 " + html_escape(run.engine)) +
            ".</p></main></body></html>\n";
     return out;
+}
+
+std::string measured_json(const Measured &measured)
+{
+    if (!measured.any())
+        return "null";
+    return format("{\"fps\": %.2f, \"slowestFps\": %.2f, \"seconds\": %.1f, "
+                  "\"busiestThread\": %.3f, \"cores\": %.2f, \"graphics\": %.3f, "
+                  "\"memory\": %llu, \"graphicsMemory\": %llu, \"ran\": %.3f}",
+                  measured.speed(), measured.slowest, measured.seconds, measured.busiest,
+                  measured.cores, measured.graphics,
+                  static_cast<unsigned long long>(measured.memory),
+                  static_cast<unsigned long long>(measured.graphics_memory), measured.ran);
 }
 
 std::string json_list(const std::vector<std::string> &items, const char *indent)
@@ -259,13 +336,19 @@ std::string json_text(const RunResult &run)
         std::vector<std::string> missing;
         for (const std::string &name : test.missing)
             missing.push_back(text(name));
+        std::vector<std::string> notes;
+        for (const std::string &note : test.judgement.notes)
+            notes.push_back(text(note));
         tests.push_back(
             "{\n      \"name\": " + text(test.name) + ",\n      \"file\": " + text(file_of(test)) +
             ",\n      \"line\": " + number(test.line) + ",\n      \"passed\": " + yes(test.passed) +
             ",\n      \"took\": " + number(test.took) + ",\n      \"why\": " + text(test.why) +
-            ",\n      \"steps\": " + json_list(steps, "      ") +
-            ",\n      \"pictures\": " + json_list(pictures, "      ") +
-            ",\n      \"missing\": " + json_list(missing, "      ") +
+            ",\n      \"folder\": " + text(test.folder) + ",\n      \"steps\": " +
+            json_list(steps, "      ") + ",\n      \"pictures\": " + json_list(pictures, "      ") +
+            ",\n      \"missing\": " + json_list(missing, "      ") + ",\n      \"measured\": " +
+            measured_json(test.measured) + ",\n      \"onPs5\": {\"verdict\": \"" +
+            name_of(test.judgement.kind) + "\", \"text\": " + text(test.judgement.text) +
+            ", \"notes\": " + json_list(notes, "      ") + "}" +
             ",\n      \"events\": " + json_list(events, "      ") + "\n    }");
     }
     std::vector<std::string> findings;
@@ -277,7 +360,8 @@ std::string json_text(const RunResult &run)
            ",\n  \"titleId\": " + text(run.app.title_id) + ",\n  \"name\": " + text(run.app.name) +
            ",\n  \"version\": " + text(run.app.version) + ",\n  \"when\": " + text(run.when) +
            ",\n  \"pc\": " + text(run.pc) + ",\n  \"took\": " + number(run.took) +
-           ",\n  \"passed\": " + yes(run.passed()) +
+           ",\n  \"hardware\": \"" + run.hardware.id() + "\"" +
+           ",\n  \"atOnce\": " + number(run.at_once) + ",\n  \"passed\": " + yes(run.passed()) +
            ",\n  \"unfinished\": " + yes(!run.finished()) +
            ",\n  \"package\": " + json_list(findings, "  ") +
            ",\n  \"tests\": " + json_list(tests, "  ") + "\n}\n";
@@ -295,16 +379,43 @@ bool RunResult::passed() const
     return finished() && problems(*this) == 0 && passed_tests(*this) == tests.size();
 }
 
+std::string profile_text(const Hardware &hardware)
+{
+    if (hardware.console == nullptr)
+        return "all this PC has.";
+    const std::string name = std::string("a ") + hardware.console->name;
+    const double speed = hardware.core_speed();
+    const double graphics = hardware.graphics_speed();
+    std::string out = format("%d cores at the speed of ", kConsoleCores) + name + "'s";
+    if (hardware.pc.cores < kConsoleCores)
+        out = format("this PC has only %d cores, ", hardware.pc.cores) + name +
+              format(" has %d", kConsoleCores);
+    if (speed < 0.95)
+        out += format(". One of this PC's cores does only %.0f %% of what ", speed * 100) + name +
+               "'s does";
+    else if (speed > 1.0)
+        out += format(" (this PC's are %.1f times as fast and were slowed down)", speed);
+    return out + (graphics > 0.0
+                      ? format(". Its graphics are about %.1f times as fast as ", graphics) + name +
+                            "'s, by an estimate."
+                      : ". How fast its graphics are next to " + name + "'s is not known.");
+}
+
+std::string result_text(const TestResult &test)
+{
+    const std::string out = std::string(test.passed ? "  passed  " : "  FAILED  ") + test.name +
+                            " (" + show_duration(test.took) + ")";
+    std::string more = test.passed ? "" : test.why;
+    if (test.judgement.kind != Judgement::Kind::unknown)
+        more += (more.empty() ? "" : "\n") + test.judgement.text;
+    return more.empty() ? out : out + "\n          " + replace_all(more, "\n", "\n          ");
+}
+
 std::string report_text(const RunResult &run)
 {
     std::string out;
     for (const TestResult &test : run.tests)
-    {
-        out += std::string(test.passed ? "  passed  " : "  FAILED  ") + test.name + " (" +
-               show_duration(test.took) + ")\n";
-        if (!test.passed)
-            out += "          " + replace_all(test.why, "\n", "\n          ") + "\n";
-    }
+        out += result_text(test) + "\n";
     for (const Finding &finding : run.findings)
         if (finding.weight != Weight::note)
             out += "  " + std::string(name_of(finding.weight)) + " " + finding.title +

@@ -34,17 +34,27 @@ std::string title_name(const std::string &param_json);
 //                  the rest of the console's folders are folders beside it
 //   run/           files the tester and the app talk through
 //   shader_cache/  kept between tests, so that only the first one compiles shaders
+//
+// When several tests run at once, the second test console and its files are in console-2/,
+// run-2/ and shader_cache-2/, and so on.
 struct AppFolders
 {
-    explicit AppFolders(const fs::path &root)
+    explicit AppFolders(const fs::path &root, int number = 1)
         : root(root), package(root / "package"), converted(root / "converted"),
-          console(root / "console"), run(root / "run"), shaders(root / "shader_cache")
+          console(root / own("console", number)), run(root / own("run", number)),
+          shaders(root / own("shader_cache", number))
     {
     }
     fs::path root, package, converted, console, run, shaders;
 
     fs::path program() const; // in console/
     fs::path imports() const; // the converter's list of the functions the app asks for
+
+  private:
+    static std::string own(const std::string &name, int number)
+    {
+        return number == 1 ? name : name + "-" + std::to_string(number);
+    }
 };
 
 // Copies the package here and, if convert is true, makes its PC version. What is already up

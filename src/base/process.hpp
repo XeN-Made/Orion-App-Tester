@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,8 +21,10 @@ struct ProcessOptions
     std::vector<std::string> arguments;
     fs::path folder; // where it starts; empty: where we are
     std::vector<std::pair<std::string, std::string>> environment; // on top of ours
-    fs::path output;   // what it prints is added to this file...
-    bool pipe = false; // ...or read with Process::read
+    fs::path output;              // what it prints is added to this file...
+    bool pipe = false;            // ...or read with Process::read
+    bool input = false;           // it reads what Process::write gives it; otherwise nothing
+    std::uint64_t processors = 0; // the only ones it may use, a bit for each; 0: all
 };
 
 // A program we started. Whatever is still running ends with us, also when we
@@ -55,6 +58,10 @@ class Process
     }
     // Bytes it printed, waiting for some; 0 once it has closed its output.
     std::size_t read(char *buffer, std::size_t size);
+    // False when it does not read any more.
+    bool write(std::string_view text);
+    // No more to read for it. Many programs end then.
+    void close_input();
 
   private:
     void release();
@@ -66,8 +73,10 @@ class Process
 #ifdef _WIN32
     void *process_ = nullptr;
     void *output_ = nullptr;
+    void *input_ = nullptr;
 #else
     int output_ = -1;
+    int input_ = -1;
 #endif
 };
 

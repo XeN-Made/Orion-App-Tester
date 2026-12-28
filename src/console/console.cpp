@@ -9,6 +9,7 @@
 #include "elf/elf.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <random>
 
 namespace tester
@@ -38,6 +39,12 @@ std::string random_token()
 std::int64_t as_console_code(std::uint32_t code)
 {
     return static_cast<std::int32_t>(code);
+}
+
+// Whether a path is this folder or something in it.
+bool is_in(const std::string &path, const std::string &folder)
+{
+    return path == folder || path.starts_with(folder + "/");
 }
 
 } // namespace
@@ -72,7 +79,7 @@ bool Console::start(std::string *error)
     }
     if (!line_.listen(0, error))
         return false;
-    if (settings_.loader && !loader_.listen(settings_.loader_port, error))
+    if (settings_.loader && !loader_.listen(settings_.loader_port, error, settings_.address))
     {
         *error += "\nThe test console's ELF loader needs this port. Is another test running, or a "
                   "program that uses it?";
@@ -167,7 +174,7 @@ void Console::take_from_loader(Socket peer)
 bool Console::answer_on(int port, std::string *error)
 {
     Socket server;
-    if (!server.listen(port, error))
+    if (!server.listen(port, error, settings_.address))
         return false;
     keep_accepting(std::move(server),
                    [this](Socket peer)
@@ -185,7 +192,7 @@ bool Console::serve(int port, WebAnswer answer, std::string *error)
     Socket server;
     {
         const std::lock_guard lock(mutex_);
-        if (!sites_.contains(port) && !server.listen(port, error))
+        if (!sites_.contains(port) && !server.listen(port, error, settings_.address))
             return false;
         std::vector<WebAnswer> &answers = sites_[port].answers;
         std::erase_if(answers,
@@ -315,7 +322,9 @@ void Console::run_helper(const std::string &elf, Socket peer, const std::string 
                          "--app",
                          settings_.app.title_id,
                          "--firmware",
-                         std::to_string(settings_.firmware)};
+                         std::to_string(settings_.firmware),
+                         "--address",
+                         std::to_string(settings_.address)};
     if (settings_.open_network)
         options.arguments.emplace_back("--open-network");
     options.arguments.push_back(text_of(file));
@@ -354,6 +363,12 @@ void Console::run_helper(const std::string &elf, Socket peer, const std::string 
         code = helper->process.exit_code();
         break;
     }
+    {
+        // Its last words, about a crash for one, count before its end: who waits for that
+        // looks at them next.
+        std::unique_lock lock(mutex_);
+        heard_.wait_for(lock, std::chrono::seconds(5), [&] { return !helper->talking; });
+    }
     if (!stopping_)
         timeline_.add(Kind::helper, name + (code == 0 ? std::string(" has ended")
                                                       : format(" has ended with code %d", code)));
@@ -371,14 +386,17 @@ void Console::answer_helper(Socket peer)
     if (!reader.next(&line))
         return;
     std::string name;
+    Helper *talker = nullptr;
     {
         const std::lock_guard lock(mutex_);
         const auto found = std::find_if(helpers_.begin(), helpers_.end(), [&](const Helper &helper)
                                         { return line == "hello\t" + helper.token; });
         if (found == helpers_.end())
             return;
+        talker = &*found;
         name = found->state.name;
         found->line = std::move(socket); // kept until the console goes: rest() writes to it
+        found->talking = true;
         own->send_all("welcome\n");
     }
     while (reader.next(&line))
@@ -402,6 +420,11 @@ void Console::answer_helper(Socket peer)
         const std::lock_guard lock(mutex_);
         own->send_all(reply + "\n");
     }
+    {
+        const std::lock_guard lock(mutex_);
+        talker->talking = false;
+    }
+    heard_.notify_all();
 }
 
 std::vector<std::string> Console::answer(const std::string &helper,
@@ -426,6 +449,16 @@ std::vector<std::string> Console::answer(const std::string &helper,
     }
     if (verb == "space")
         return space_of(field(1));
+    if (verb == "take" || verb == "give")
+    {
+        std::int64_t bytes = 0;
+        if (!parse_number(field(2), &bytes) || bytes < 0)
+            return {"-1"};
+        if (verb == "take")
+            return {std::to_string(take_room(field(1), static_cast<std::uint64_t>(bytes), helper))};
+        give_room(field(1), static_cast<std::uint64_t>(bytes));
+        return {"0"};
+    }
     if (verb == "install")
     {
         timeline_.add(Kind::helper, helper + " has the console install " + field(1) +
@@ -535,20 +568,55 @@ std::int64_t Console::start_title(const std::string &helper, const std::string &
     return code;
 }
 
-std::vector<std::string> Console::space_of(const std::string &path) const
+std::vector<std::string> Console::space_of(const std::string &path)
 {
-    const auto on = [&](const std::string &drive)
-    { return path == drive || path.starts_with(drive + "/"); };
+    const bool installed = is_in(path, "/user");
     const std::lock_guard lock(mutex_);
-    for (const Drive &drive : settings_.drives)
-        if (on(drive.path) ||
-            (drive.path == "/data" && (on("/user") || !path.starts_with("/mnt/"))))
-            return {std::to_string(drive.size), std::to_string(drive.available),
-                    drive.path == "/data" && on("/user") ? "/user" : drive.path};
+    if (const Drive *drive = drive_of(path))
+        return {std::to_string(drive->size), std::to_string(drive->available),
+                drive->path == "/data" && installed ? "/user" : drive->path};
     if (path.starts_with("/mnt/") && !path.starts_with("/mnt/sandbox"))
         return {std::to_string(kNoDrive), std::to_string(kNoDrive), "/mnt"};
     return {std::to_string(kOwnDrive), std::to_string(kOwnDriveFree),
-            on("/user") ? "/user" : "/data"};
+            installed ? "/user" : "/data"};
+}
+
+Drive *Console::drive_of(const std::string &path)
+{
+    for (Drive &drive : settings_.drives)
+        if (is_in(path, drive.path) || (drive.path == "/data" && !path.starts_with("/mnt/")))
+            return &drive;
+    return nullptr;
+}
+
+// How much of it there is. A drive the test says nothing of is never full.
+std::uint64_t Console::take_room(const std::string &path, std::uint64_t bytes,
+                                 const std::string &helper)
+{
+    std::string full;
+    {
+        const std::lock_guard lock(mutex_);
+        Drive *drive = drive_of(path);
+        if (drive == nullptr)
+            return bytes;
+        if (bytes > drive->available && !drive->full)
+        {
+            drive->full = true;
+            full = drive->path;
+        }
+        bytes = std::min(bytes, drive->available);
+        drive->available -= bytes;
+    }
+    if (!full.empty())
+        timeline_.add(Kind::helper, full + " is full: " + helper + " cannot write all of " + path);
+    return bytes;
+}
+
+void Console::give_room(const std::string &path, std::uint64_t bytes)
+{
+    const std::lock_guard lock(mutex_);
+    if (Drive *drive = drive_of(path))
+        drive->available = std::min(drive->size, drive->available + bytes);
 }
 
 // ---- What a test does and looks at ----

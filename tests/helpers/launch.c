@@ -41,13 +41,21 @@ int main(void)
         back[9] = '\0';
     fclose(in);
     sceUserServiceInitialize(NULL);
-    // While the app is in front, the console refuses to start another.
+    // While the app is in front, the console refuses to start another. One that closes itself right
+    // after the question makes room for this first try.
+    int started = -1;
     if (in_front())
-        say("with the app in front", sceSystemServiceLaunchApp(title, arguments, NULL));
-    while (in_front())
+    {
+        started = sceSystemServiceLaunchApp(title, arguments, NULL);
+        say("with the app in front", started);
+    }
+    while (started < 0 && in_front())
         usleep(20000);
-    const int started = sceSystemServiceLaunchApp(title, arguments, NULL);
-    say(title, started);
+    if (started < 0)
+    {
+        started = sceSystemServiceLaunchApp(title, arguments, NULL);
+        say(title, started);
+    }
     if (started < 0)
         return 1;
     snprintf(notification.message, sizeof(notification.message), "%s is starting", title);

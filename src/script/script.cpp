@@ -22,10 +22,10 @@ constexpr std::int64_t kReturnWait = 60 * 1000;
 constexpr std::int64_t kPressMs = 80;
 constexpr int kDeepestInclude = 8;
 
-constexpr const char *kVerbs[] = {"test",    "include", "loader", "network", "firmware", "set",
-                                  "copy",    "write",   "remove", "drive",   "unplug",   "game",
-                                  "send",    "start",   "wait",   "press",   "hold",     "stick",
-                                  "picture", "close",   "expect", "rest",    "listen",   "serve"};
+constexpr const char *kVerbs[] = {
+    "test",    "include", "loader", "network", "firmware", "set",   "copy",  "write", "remove",
+    "drive",   "unplug",  "game",   "send",    "start",    "wait",  "press", "hold",  "stick",
+    "picture", "close",   "expect", "rest",    "listen",   "serve", "size",  "alone", "define"};
 constexpr const char *kThings[] = {"file",   "helper", "message", "game",   "app",
                                    "closed", "log",    "speed",   "request"};
 
@@ -86,6 +86,24 @@ bool take_time(std::string_view *rest, std::string_view word, std::int64_t *mill
     return true;
 }
 
+// Takes a size off the end of a line: its last word, or its last two ("1.5 GB").
+bool take_size(std::string_view *rest, std::uint64_t *bytes)
+{
+    std::size_t at = rest->size();
+    for (int words = 0; words < 2 && at > 0; ++words)
+    {
+        at = rest->find_last_of(" \t", at - 1);
+        if (at == std::string_view::npos)
+            return false;
+        if (parse_size(trim(rest->substr(at)), bytes))
+        {
+            *rest = trim(rest->substr(0, at));
+            return true;
+        }
+    }
+    return false;
+}
+
 // Splits "<left> <word> <right>" at the word.
 bool split_at(std::string_view text, std::string_view word, std::string *left, std::string *right)
 {
@@ -115,8 +133,9 @@ struct Line
 class Parser
 {
   public:
-    Parser(const Defines &defines, std::vector<Test> *tests, std::vector<std::string> *errors)
-        : defines_(defines), tests_(tests), errors_(errors)
+    Parser(const Defines &defines, std::vector<Test> *tests, std::vector<std::string> *errors,
+           std::set<std::string> *used)
+        : defines_(defines), tests_(tests), errors_(errors), used_(used)
     {
     }
 
@@ -161,21 +180,52 @@ class Parser
             if (!fill_in(&line))
                 continue;
             std::string_view rest = line.text;
-            if (raw.empty() || raw[0] == ' ' || raw[0] == '\t' || take_word(&rest) != "include")
-            {
-                lines_.push_back(line);
-                continue;
-            }
-            std::string inner;
-            std::string error;
-            const fs::path other = file.parent_path() / path_of(rest);
-            if (depth == kDeepestInclude)
-                wrong(line, "files include each other in a circle");
-            else if (!read_file(other, &inner, &error))
-                wrong(line, error);
+            const bool continues = raw.empty() || raw[0] == ' ' || raw[0] == '\t';
+            const std::string verb = continues ? std::string() : take_word(&rest);
+            if (verb == "include")
+                include(line, rest, depth);
+            else if (verb == "define")
+                define(line, rest);
             else
-                collect(inner, other, depth + 1);
+                lines_.push_back(line);
         }
+    }
+
+    void include(const Line &line, std::string_view name, int depth)
+    {
+        std::string text;
+        std::string error;
+        const fs::path file = line.file.parent_path() / path_of(name);
+        if (depth == kDeepestInclude)
+            wrong(line, "files include each other in a circle");
+        else if (!read_file(file, &text, &error))
+            wrong(line, error);
+        else
+            collect(text, file, depth + 1);
+    }
+
+    // What a name stands for in the lines that follow, unless the command line says it.
+    void define(const Line &line, std::string_view rest)
+    {
+        const std::string name = take_word(&rest);
+        if (name.empty() || name.find_first_of("={}") != std::string::npos)
+            wrong(line, "write \"define <name> <value>\"");
+        else if (name == "app" || name == "version" || name == "address")
+            wrong(line, "what ${" + name + "} stands for is not for a test to say");
+        else
+            own_[name] = rest;
+    }
+
+    const std::string *value_of(const std::string &name)
+    {
+        if (const auto value = defines_.find(name); value != defines_.end())
+        {
+            if (used_ != nullptr)
+                used_->insert(name);
+            return &value->second;
+        }
+        const auto value = own_.find(name);
+        return value != own_.end() ? &value->second : nullptr;
     }
 
     bool fill_in(Line *line)
@@ -186,15 +236,15 @@ class Parser
             const std::size_t end = line->text.find('}', at);
             const std::string name =
                 line->text.substr(at + 2, end == std::string::npos ? end : end - at - 2);
-            const auto value = defines_.find(name);
-            if (end == std::string::npos || value == defines_.end())
+            const std::string *value = value_of(name);
+            if (end == std::string::npos || value == nullptr)
             {
                 wrong(*line, "there is no value for ${" + name + "}; give one with --define " +
                                  name + "=...");
                 return false;
             }
-            line->text.replace(at, end - at + 1, value->second);
-            at += value->second.size();
+            line->text.replace(at, end - at + 1, *value);
+            at += value->size();
         }
         return true;
     }
@@ -247,7 +297,8 @@ class Parser
 
     bool setting(const Line &line, const std::string &verb, std::string_view rest, Test *test)
     {
-        if (verb != "loader" && verb != "network" && verb != "firmware" && verb != "set")
+        if (verb != "loader" && verb != "network" && verb != "firmware" && verb != "set" &&
+            verb != "alone")
             return false;
         if (started_)
         {
@@ -267,6 +318,12 @@ class Parser
             if (rest != "open" && rest != "closed")
                 wrong(line, "write \"network open\" or \"network closed\"");
             test->open_network = rest == "open";
+        }
+        else if (verb == "alone")
+        {
+            if (!rest.empty())
+                wrong(line, "write \"alone\" with nothing behind it");
+            test->alone = true;
         }
         else if (verb == "firmware")
         {
@@ -326,6 +383,13 @@ class Parser
             const std::string path = below.empty() ? take_word(&rest) : std::string(rest);
             step->text = below.empty() && !rest.empty() ? std::string(rest) + "\n" : below;
             return console_path(path, &step->path) ? "" : kPath;
+        }
+        if (verb == "size")
+        {
+            step->act = Act::size;
+            if (!take_size(&rest, &step->size))
+                return "write \"size <path> <size>\", for example \"size /data/film.mkv 1.5GB\"";
+            return console_path(rest, &step->path) ? "" : kPath;
         }
         if (verb == "remove" || verb == "unplug")
         {
@@ -701,8 +765,10 @@ class Parser
     }
 
     const Defines &defines_;
+    Defines own_; // the file's
     std::vector<Test> *tests_;
     std::vector<std::string> *errors_;
+    std::set<std::string> *used_;
     std::vector<Line> lines_;
     std::size_t at_ = 0;
     Test shared_;
@@ -713,18 +779,19 @@ class Parser
 } // namespace
 
 bool parse_tests(const std::string &text, const fs::path &file, const Defines &defines,
-                 std::vector<Test> *tests, std::vector<std::string> *errors)
+                 std::vector<Test> *tests, std::vector<std::string> *errors,
+                 std::set<std::string> *used)
 {
-    return Parser(defines, tests, errors).parse(text, file);
+    return Parser(defines, tests, errors, used).parse(text, file);
 }
 
 bool read_tests(const fs::path &file, const Defines &defines, std::vector<Test> *tests,
-                std::vector<std::string> *errors)
+                std::vector<std::string> *errors, std::set<std::string> *used)
 {
     std::string text;
     std::string error;
     if (read_file(file, &text, &error))
-        return parse_tests(text, file, defines, tests, errors);
+        return parse_tests(text, file, defines, tests, errors, used);
     errors->push_back(error);
     return false;
 }

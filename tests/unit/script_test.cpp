@@ -7,6 +7,7 @@
 #include "script/script.hpp"
 
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -56,6 +57,7 @@ write /data/list.txt
 
   last
 
+size /data/a film.mkv 1.5 GB
 remove /data/old
 drive /mnt/usb0 64GB free 20GB
 listen 2121
@@ -123,7 +125,7 @@ TEST(reads_a_whole_file)
     CHECK_EQUAL(test.firmware, 0x09600000u);
     REQUIRE(test.variables.size() == 1);
     CHECK(test.variables[0].first == "MY_VARIABLE" && test.variables[0].second == "some value");
-    REQUIRE(test.steps.size() == 47);
+    REQUIRE(test.steps.size() == 48);
     std::size_t at = 0;
     const auto next = [&]() -> const Step & { return test.steps[at++]; };
     {
@@ -139,6 +141,8 @@ TEST(reads_a_whole_file)
         const Step &list = next();
         CHECK(list.act == Act::write && list.path == "/data/list.txt");
         CHECK_EQUAL(list.text, "first\n  indented\n\nlast\n");
+        const Step &film = next();
+        CHECK(film.act == Act::size && film.path == "/data/a film.mkv" && film.size == 1500000000);
         CHECK(next().act == Act::remove);
         const Step &drive = next();
         CHECK(drive.act == Act::drive && drive.size == 64000000000 &&
@@ -269,6 +273,10 @@ TEST(says_what_is_wrong_and_where)
         {"write /data/../a.txt x", "has no \"..\" in it"},
         {"remove /", "a path on the console"},
         {"copy a.txt /data/a.txt", "copy <file or folder on this PC> to"},
+        {"size /data/film.mkv", "size <path> <size>"},
+        {"size 1.5GB", "size <path> <size>"},
+        {"size film.mkv 1.5GB", "begins with"},
+        {"size /data/film.mkv large", "size <path> <size>"},
         {"drive /mnt/usb0", "drive <path> <size>"},
         {"drive /mnt/usb0 1GB free 2GB", "drive <path> <size>"},
         {"game PPSA1 Name", "game <title ID> <name>"},
@@ -304,6 +312,10 @@ TEST(says_what_is_wrong_and_where)
         {"include nothing.ps5test", "nothing.ps5test"},
         {"write /data/a.txt ${user}", "there is no value for ${user}"},
         {"write /data/a.txt ${user", "there is no value for ${user"},
+        {"define", "write \"define <name> <value>\""},
+        {"define pace=quick", "write \"define <name> <value>\""},
+        {"define address 127.0.0.9", "what ${address} stands for is not for a test to say"},
+        {"define version 02.000.000", "what ${version} stands for is not for a test to say"},
     };
     for (const auto &each : wrong)
     {
@@ -319,6 +331,7 @@ TEST(says_what_is_wrong_with_a_setting)
 {
     for (const auto &[line, says] : {std::pair{"loader maybe", "loader on"},
                                      {"network ajar", "network open"},
+                                     {"alone please", "with nothing behind it"},
                                      {"firmware 9", "firmware 9.60"},
                                      {"set A=1", "set <VARIABLE> <value>"}})
     {
@@ -326,6 +339,14 @@ TEST(says_what_is_wrong_with_a_setting)
         check_contains(got.mistakes(), "tests/a.ps5test:2: ", __FILE__, __LINE__, line);
         check_contains(got.mistakes(), says, __FILE__, __LINE__, line);
     }
+}
+
+TEST(knows_which_test_runs_alone)
+{
+    const Read got = read("test One\nalone\nstart\ntest Two\nstart\n");
+    CHECK_EQUAL(got.mistakes(), "");
+    REQUIRE(got.tests.size() == 2);
+    CHECK(got.tests[0].alone && !got.tests[1].alone);
 }
 
 TEST(wants_a_test_that_runs_something)
@@ -366,6 +387,34 @@ TEST(includes_other_files)
     write_file(temp / "bad.txt", "\ndrive\n");
     CHECK_CONTAINS(read("include bad.txt\ntest One\nstart\n", {}, temp / "a.ps5test").mistakes(),
                    "bad.txt:2: ");
+}
+
+TEST(fills_in_what_a_name_stands_for)
+{
+    TempFolder temp;
+    write_file(temp / "base.txt", "define pace usual\nwrite /data/pace.txt ${pace}\n");
+    const std::string text = "include base.txt\n"
+                             "define who the ${pace} two\n"
+                             "define nobody\n"
+                             "test One\nstart\nwrite /data/a.txt for ${who}${nobody}\n"
+                             "define who all\n"
+                             "test Two\nstart\nwrite /data/a.txt\n    for ${who}\n";
+    const Read own = read(text, {{"other", "x"}}, temp / "a.ps5test");
+    CHECK_EQUAL(own.mistakes(), "");
+    REQUIRE(own.tests.size() == 2 && own.tests[0].steps.size() == 3);
+    CHECK_EQUAL(own.tests[0].steps[0].text, "usual\n");
+    CHECK_EQUAL(own.tests[0].steps[2].text, "for the usual two\n");
+    CHECK_EQUAL(own.tests[1].steps[2].text, "for all\n");
+    // The command line comes first, and is told which of its names were of use.
+    std::vector<Test> tests;
+    std::vector<std::string> errors;
+    std::set<std::string> used;
+    CHECK(parse_tests(text, temp / "a.ps5test", {{"pace", "quick"}, {"other", "x"}}, &tests,
+                      &errors, &used));
+    REQUIRE(tests.size() == 2 && tests[0].steps.size() == 3);
+    CHECK_EQUAL(tests[0].steps[0].text, "quick\n");
+    CHECK_EQUAL(tests[0].steps[2].text, "for the quick two\n");
+    CHECK(used == std::set<std::string>{"pace"});
 }
 
 TEST(keeps_text_as_it_is_written)

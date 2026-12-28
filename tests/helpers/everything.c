@@ -194,6 +194,12 @@ static void files(void)
     CHECK(unlink("/data/t/b.txt") == 0 && unlink("/data/t/lines.txt") == 0);
     CHECK(rmdir("/data/t") == 0 && stat("/data/t", &info) == -1);
     CHECK(stat("/data", &info) == 0 && (info.st_mode & 0170000) == 0040000);
+
+    // Where the app is installed. The app itself finds the same folder at /app0.
+    CHECK(mkdir("/data/homebrew/TEST00001/made", 0777) == 0);
+    file = fopen("/data/homebrew/TEST00001/made/new.txt", "w");
+    CHECK(file != NULL && fprintf(file, "for the app") == 11 && fclose(file) == 0);
+    CHECK(stat("/mnt/sandbox/TEST00001_000/app0/made/new.txt", &info) == 0 && info.st_size == 11);
 }
 
 static pthread_mutex_t g_mutex;
@@ -281,7 +287,7 @@ static void network(void)
     CHECK(listening > 2);
     CHECK(bind(listening, &address, size) == 0 && listen(listening, 4) == 0);
     CHECK(getsockname(listening, &address, &size) == 0 && address.sin_port != 0 &&
-          address.sin_family == AF_INET);
+          address.sin_family == AF_INET && address.sin_addr == 0x0100007F);
     pthread_t thread;
     CHECK(pthread_create(&thread, NULL, answers, (void *)(long)listening) == 0);
     int fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -308,6 +314,16 @@ static void network(void)
     CHECK(setsockopt(fd, SOL_SOCKET, SO_LINGER, NULL, 8) == -1 && errno == EFAULT);
     close(fd);
     CHECK(swapped(0x1234) == 0x3412);
+    // A server of the console that is no helper, when the test has one.
+    FILE *in = fopen("/data/server-port.txt", "r");
+    if (in != NULL)
+    {
+        CHECK(fgets(buffer, sizeof(buffer), in) != NULL && fclose(in) == 0);
+        const struct sockaddr_in other = here(swapped((uint16_t)strtol(buffer, NULL, 10)));
+        fd = socket(AF_INET, SOCK_STREAM, 0);
+        CHECK(connect(fd, &other, sizeof(other)) == 0);
+        close(fd);
+    }
 }
 
 static void times(void)

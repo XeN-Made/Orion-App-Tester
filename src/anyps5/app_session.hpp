@@ -11,6 +11,7 @@
 #include "anyps5/app_files.hpp"
 #include "base/process.hpp"
 #include "base/timeline.hpp"
+#include "hardware/meter.hpp"
 
 #include <array>
 #include <cstdint>
@@ -47,6 +48,7 @@ class AppSession
         std::vector<std::pair<std::string, std::string>> environment;
         // A person is at the controls: sound on, keyboard and controller connected.
         bool by_hand = false;
+        Hardware hardware; // what of this PC it gets
     };
 
     // logs is where each run's output goes.
@@ -71,6 +73,8 @@ class AppSession
     std::int64_t first_frame_after();
     // Frames per second over the last milliseconds of the run; negative when it showed too few.
     double speed(std::int64_t milliseconds);
+    // What all runs so far needed.
+    Measured measured();
 
     // Holds buttons and sticks for some milliseconds, at most 5000. Comes back once the app
     // has seen them held and let go again: a press cannot get lost, only fail.
@@ -85,6 +89,7 @@ class AppSession
         std::int64_t frame = 0;
     };
 
+    void add_pictures(Measured *sum) const;
     bool wait_until(std::int64_t milliseconds, const std::function<bool()> &so);
     std::vector<Hold> readings() const;
     void read_frames();
@@ -109,6 +114,8 @@ class AppSession
     std::int64_t started_at_ = 0;
     std::int64_t first_frame_ = -1;
     std::vector<Shown> shown_;
+    Meter meter_;
+    Measured pictures_; // of the runs that have ended
 };
 
 } // namespace tester

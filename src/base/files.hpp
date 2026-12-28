@@ -28,6 +28,9 @@ bool read_file(const fs::path &path, std::string *out, std::string *error = null
 // Makes the folders it needs. Written beside the file first and then renamed, so that
 // another program sees the old file or the new one, never half of one.
 bool write_file(const fs::path &path, std::string_view bytes, std::string *error = nullptr);
+// Makes the file this large, and makes it if it is not there. What is added reads as zeros and
+// takes no room, except on a drive that cannot do that (exFAT).
+bool size_file(const fs::path &path, std::uint64_t size, std::string *error = nullptr);
 
 struct Copied
 {
@@ -47,6 +50,10 @@ bool sync_trees(const std::vector<fs::path> &from, const fs::path &to, Copied *c
 // Removes a file, a link or a whole folder. A link goes as a link: what it points to stays.
 // A path that is not there is fine.
 bool remove_tree(const fs::path &path, std::string *error = nullptr);
+// Empties a folder at once, as a drive is empty that was pulled out: a program that reads it
+// meanwhile finds everything or nothing, not one file after the other going. What was in it is
+// removed from aside, a folder on the same drive that nothing else uses.
+bool empty_folder(const fs::path &folder, const fs::path &aside, std::string *error = nullptr);
 
 // Whether path is this folder or lies in it. Neither needs to be there yet.
 bool lies_in(const fs::path &path, const fs::path &folder);

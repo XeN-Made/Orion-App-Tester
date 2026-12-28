@@ -13,6 +13,16 @@
 #include <numeric>
 #include <vector>
 
+#if defined(__GLIBC__) && defined(__x86_64__)
+// The newest glibc has new versions of these. The old ones do the same but for errno, and with
+// them a program that is built here also starts on systems that are some years old.
+__asm__(".symver acosf, acosf@GLIBC_2.2.5");
+__asm__(".symver asinf, asinf@GLIBC_2.2.5");
+__asm__(".symver atan2f, atan2f@GLIBC_2.2.5");
+__asm__(".symver log10f, log10f@GLIBC_2.2.5");
+__asm__(".symver sqrtf, sqrtf@GLIBC_2.2.5");
+#endif
+
 namespace tester::helper
 {
 namespace

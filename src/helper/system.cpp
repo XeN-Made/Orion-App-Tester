@@ -5,9 +5,11 @@
 #include "base/text.hpp"
 #include "helper/format.hpp"
 #include "helper/host.hpp"
+#include "helper/start_up.hpp"
 #include "helper/world.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -285,12 +287,17 @@ CONSOLE int c_munmap(void *memory, std::uint64_t)
 using Direct = CONSOLE std::int64_t (*)(std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t,
                                         std::uint64_t, std::uint64_t);
 
-CONSOLE std::int64_t c_syscall(std::int64_t number, std::uint64_t a, std::uint64_t b,
-                               std::uint64_t c, std::uint64_t d, std::uint64_t e, std::uint64_t f)
+// A system call fills six registers whatever it is, and the function behind it reads as many as
+// it has parameters. That its type is another one is on purpose, so the check for it is off.
+__attribute__((no_sanitize("function"))) CONSOLE std::int64_t
+c_syscall(std::int64_t number, std::uint64_t a, std::uint64_t b, std::uint64_t c, std::uint64_t d,
+          std::uint64_t e, std::uint64_t f)
 {
     void *known = all_functions().find(format("system call %lld", static_cast<long long>(number)));
     if (known != nullptr)
         return reinterpret_cast<Direct>(known)(a, b, c, d, e, f);
+    if (start_up_asks_kernel())
+        return -1;
     world().note(Kind::warning,
                  world().name + format(" makes system call %lld directly, which the tester does "
                                        "not know: it is told that there is no such call",
@@ -301,6 +308,16 @@ CONSOLE std::int64_t c_syscall(std::int64_t number, std::uint64_t a, std::uint64
 CONSOLE std::int64_t raw_getpid()
 {
     return c_getpid();
+}
+
+// What a module says of itself. The SDK looks for the firmware in what one of the system's own
+// modules was made for, which is all that is there.
+CONSOLE std::int64_t raw_module_member(int, int, const void **out)
+{
+    static std::array<std::uint16_t, 32> parameters{};
+    parameters[0x16 / 2] = static_cast<std::uint16_t>(world().firmware >> 16);
+    *out = parameters.data();
+    return 0;
 }
 
 // ---- What the payload SDK puts into every helper to reach the kernel ----
@@ -438,13 +455,16 @@ void add_system(Table *table)
     table->add("madvise", fine);
     table->add("setpriority", fine);
 
+    table->add("system call 1", c_exit);
     table->add("system call 20", raw_getpid);
     table->add("system call 24", fine);
     table->add("system call 25", fine);
+    table->add("system call 649", raw_module_member);
 
     // These replace functions inside the helper itself.
     table->add("inside syscall", c_syscall);
     table->add("inside __syscall", c_syscall);
+    table->add("inside __crt_syscall", c_syscall);
     table->add("inside kernel_get_fw_version", k_firmware);
     table->add("inside kernel_get_ucred_authid", k_get_authid);
     table->add("inside kernel_set_ucred_authid", k_set_authid);

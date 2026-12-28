@@ -5,6 +5,7 @@
 #include "helper/image.hpp"
 
 #include "base/text.hpp"
+#include "elf/code.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -65,6 +66,8 @@ bool set_rights(std::uint8_t *memory, std::size_t size, std::uint32_t flags)
 // A function of the SDK that reads or changes the console's kernel.
 CONSOLE std::int64_t no_kernel(const char *name)
 {
+    if (start_up_asks_kernel())
+        return -1;
     world().note(
         Kind::warning,
         world().name + " calls " + name +
@@ -87,6 +90,24 @@ template <typename T> T read_value(const std::uint8_t *from)
     T value{};
     std::memcpy(&value, from, sizeof(value));
     return value;
+}
+
+// The two bytes of a system call, 0F 05, also turn up in the numbers of other instructions, as in
+// 0x050FFFFF. Read from the start of its function on, each instruction shows where the next one
+// begins. False as well where one is not known: then nothing is sure.
+bool is_in_another(const std::uint8_t *code, std::uint64_t size, std::uint64_t function,
+                   std::uint64_t at)
+{
+    for (std::uint64_t place = function; place <= at;)
+    {
+        const elf::Instruction one = elf::read_instruction(code + place, size - place);
+        if (one.length == 0 || place + one.opcode == at)
+            return false;
+        place += one.length;
+        if (place > at)
+            return true;
+    }
+    return false;
 }
 
 } // namespace
@@ -119,6 +140,8 @@ bool Image::load(const elf::File &file, const Table &table, std::string *error)
     if (!replace_system_calls(file, error))
         return false;
     main = reinterpret_cast<Start>(base_ + entry->value);
+    if (const elf::Symbol *before = file.find("__kernel_init"); before != nullptr)
+        start_up = reinterpret_cast<StartUp>(base_ + before->value);
     const auto functions = [&](std::uint64_t address, std::uint64_t size)
     {
         std::vector<Plain> out;
@@ -281,6 +304,28 @@ void Image::replace_functions(const elf::File &file)
     }
 }
 
+// Outside of every function that has a name (the jumps to a library's functions): the same two
+// bytes also turn up in the distance of a jump or of an address, which is told by where it leads.
+bool Image::is_distance(const std::uint8_t *code, const elf::Segment &segment,
+                        std::uint64_t at) const
+{
+    for (std::uint64_t back = 0; back <= 2; ++back)
+    {
+        const std::uint64_t field = at - back; // where a 4-byte distance would begin
+        if (at < back + 2 || field + 4 > segment.file_size)
+            continue;
+        const std::int64_t target = static_cast<std::int64_t>(segment.address + field + 4) +
+                                    read_value<std::int32_t>(code + field);
+        const std::uint8_t before = code[field - 1];
+        const bool jump = before == 0xE8 || before == 0xE9 ||
+                          (code[field - 2] == 0x0F && (before & 0xF0) == 0x80);
+        if ((jump || (before & 0xC7) == 0x05) && target >= 0 &&
+            static_cast<std::uint64_t>(target) < size_)
+            return true;
+    }
+    return false;
+}
+
 bool Image::replace_system_calls(const elf::File &file, std::string *error)
 {
     // mov rax, <number>; mov r10, rcx; syscall; ret
@@ -310,31 +355,17 @@ bool Image::replace_system_calls(const elf::File &file, std::string *error)
             replaced_.push_back({segment.address + at, segment.address + at + kJump});
         }
         // What is left would be a system call of this PC, with a number that means something
-        // else here. The same two bytes also turn up inside the distance of a jump or of an
-        // address, which is told by where that distance leads.
-        const auto inside = [&](std::int64_t target)
-        { return target >= 0 && static_cast<std::uint64_t>(target) < size_; };
+        // else here.
         for (std::uint64_t at = 0; at + 2 <= segment.file_size; ++at)
         {
             if (code[at] != 0x0F || code[at + 1] != 0x05 || is_replaced(segment.address + at))
                 continue;
-            bool distance = false;
-            for (std::uint64_t back = 0; back <= 2 && !distance; ++back)
-            {
-                const std::uint64_t field = at - back; // where a 4-byte distance would begin
-                if (at < back + 2 || field + 4 > segment.file_size)
-                    continue;
-                const std::int64_t target = static_cast<std::int64_t>(segment.address + field + 4) +
-                                            read_value<std::int32_t>(code + field);
-                const std::uint8_t before = code[field - 1];
-                const bool jump = before == 0xE8 || before == 0xE9 ||
-                                  (code[field - 2] == 0x0F && (before & 0xF0) == 0x80);
-                distance = (jump || (before & 0xC7) == 0x05) && inside(target);
-            }
-            if (distance)
+            const elf::Symbol *known = file.function_at(segment.address + at);
+            if (known != nullptr && known->value >= segment.address
+                    ? is_in_another(code, segment.file_size, known->value - segment.address, at)
+                    : is_distance(code, segment, at))
                 continue;
             // The SDK also has some functions of the C library of its own (mmap, mprotect).
-            const elf::Symbol *known = file.function_at(segment.address + at);
             const void *own =
                 known != nullptr && known->binding != 0 ? table_->find(known->name) : nullptr;
             if (own != nullptr && replace(*known, own))

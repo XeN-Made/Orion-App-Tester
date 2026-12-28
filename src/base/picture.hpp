@@ -23,6 +23,9 @@ struct Picture
 bool load_picture(const fs::path &path, Picture *picture, std::string *error);
 bool save_picture(const fs::path &path, const Picture &picture, std::string *error);
 
+// The picture as a JPEG file, with quality from 1 to 100.
+std::string jpeg_of(const Picture &picture, int quality);
+
 // Whether there is nothing to see: the same colour nearly everywhere.
 bool is_blank(const Picture &picture);
 

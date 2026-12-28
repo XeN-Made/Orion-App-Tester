@@ -139,12 +139,16 @@ bool change_console(const Step &step, const fs::path &root, std::string *error)
         return true;
     case Act::write:
         return write_file(on_this_pc(root, step.path), step.text, error);
+    case Act::size:
+        return size_file(on_this_pc(root, step.path), step.size, error);
     case Act::remove:
         return remove_tree(on_this_pc(root, step.path), error);
     case Act::unplug:
     {
         const fs::path drive = on_this_pc(root, step.path);
-        if (!remove_tree(drive, error))
+        fs::path aside = root;
+        aside += "-unplugged";
+        if (!empty_folder(drive, aside, error) || !remove_tree(drive, error))
             return false;
         std::error_code code;
         if (is_drive_slot(step.path))
@@ -171,9 +175,9 @@ class Run
   public:
     Run(const Test &test, const RunOptions &options, std::string folder, bool by_hand)
         : test_(test), options_(options), folder_name_(std::move(folder)),
-          folders_(options.home.app(options.package.title_id)),
+          folders_(options.home.app(options.package.title_id), options.console),
           folder_(options.report / path_of(folder_name_)),
-          session_(folders_, timeline_, folder_, {test.variables, by_hand})
+          session_(folders_, timeline_, folder_, {test.variables, by_hand, options.hardware})
     {
     }
 
@@ -196,22 +200,13 @@ class Run
             done.line = step.line;
             if (good)
             {
-                done.at = timeline_.now();
-                std::string message;
-                good = take(step, &message);
-                if (!nothing_crashed(&error)) // says more than what a step noticed of it
-                {
-                    good = false;
-                    message = error;
-                }
-                done.took = timeline_.now() - done.at;
-                done.outcome = good ? Outcome::passed : Outcome::failed;
-                done.message = message;
+                done = one(step);
+                good = done.outcome == Outcome::passed;
                 if (!good)
                 {
-                    result.why =
-                        format("line %d: %s: %s", step.line, step.source.c_str(), message.c_str());
-                    timeline_.add(Kind::test, "Failed: " + message);
+                    result.why = format("line %d: %s: %s", step.line, step.source.c_str(),
+                                        done.message.c_str());
+                    timeline_.add(Kind::test, "Failed: " + done.message);
                     picture_of_failure();
                 }
             }
@@ -231,9 +226,54 @@ class Run
         }
         for (int start = 1; start <= session_.starts(); ++start)
             read_engine_report(start, &result);
+        result.measured = session_.measured();
+        result.judgement = judge(result.measured, hardware_);
         hide_this_pc(&result);
         write_file(folder_ / "timeline.txt", timeline_text(result.events));
         return result;
+    }
+
+    StepResult one(const Step &step)
+    {
+        StepResult done;
+        done.text = step.source;
+        done.line = step.line;
+        done.at = timeline_.now();
+        bool good = take(step, &done.message);
+        if (std::string crash; !nothing_crashed(&crash)) // says more than what a step noticed
+        {
+            good = false;
+            done.message = crash;
+        }
+        done.took = timeline_.now() - done.at;
+        done.outcome = good ? Outcome::passed : Outcome::failed;
+        return done;
+    }
+
+    void end()
+    {
+        if (console_ != nullptr)
+            console_->stop();
+        session_.close();
+    }
+
+    AppSession &session()
+    {
+        return session_;
+    }
+    const Timeline &timeline() const
+    {
+        return timeline_;
+    }
+    const std::vector<PictureResult> &pictures() const
+    {
+        return pictures_;
+    }
+
+    void hide(std::string *text) const
+    {
+        *text = hide_folder(*text, options_.home.root, "<ps5test>");
+        *text = hide_folder(*text, user_folder(), "~");
     }
 
     bool by_hand(std::string *error)
@@ -279,7 +319,6 @@ class Run
         return true;
     }
 
-  private:
     bool prepare(std::string *error)
     {
         // There from the beginning: it is how a later run knows this folder as one of ours.
@@ -294,6 +333,7 @@ class Run
         settings.firmware = test_.firmware;
         settings.loader = test_.loader;
         settings.open_network = test_.open_network;
+        settings.address = address_of(options_.console);
         settings.runner = options_.runner;
         if (options_.loader_port != 0)
             settings.loader_port = options_.loader_port;
@@ -302,6 +342,7 @@ class Run
         return console_->start(error);
     }
 
+  private:
     bool nothing_crashed(std::string *error)
     {
         session_.running(); // notices an end
@@ -341,6 +382,7 @@ class Run
         {
         case Act::copy:
         case Act::write:
+        case Act::size:
         case Act::remove:
         case Act::game:
             return change_console(step, folders_.console, message);
@@ -672,11 +714,6 @@ class Run
     // AnyPS5 prints such paths with every file the app does not find.
     void hide_this_pc(TestResult *result) const
     {
-        const auto hide = [this](std::string *text)
-        {
-            *text = hide_folder(*text, options_.home.root, "<ps5test>");
-            *text = hide_folder(*text, user_folder(), "~");
-        };
         std::vector<fs::path> files;
         std::error_code code;
         for (const fs::directory_entry &entry : fs::directory_iterator(folder_, code))
@@ -703,7 +740,7 @@ class Run
             hide(&event.text);
     }
 
-    void read_engine_report(int start, TestResult *result) const
+    void read_engine_report(int start, TestResult *result)
     {
         std::string text;
         json::Value report;
@@ -721,6 +758,13 @@ class Run
                 result->missing.push_back(name);
         }
         const json::Value &system = report["system"];
+        // It knows which of several graphics cards it took.
+        if (const std::string card = system["gpu"]["name"].string_or("");
+            !hardware_.pc.gpu_set && !card.empty() && card != hardware_.pc.gpu)
+        {
+            hardware_.pc.gpu = card;
+            hardware_.pc.gpu_speed = graphics_speed(card);
+        }
         result->pc.clear();
         for (const std::string &part :
              {plain_name(system["osVersion"].string_or("")), system["cpu"].string_or(""),
@@ -739,6 +783,7 @@ class Run
     std::unique_ptr<Console> console_;
     std::vector<PictureResult> pictures_;
     std::size_t events_seen_ = 0;
+    Hardware hardware_ = options_.hardware;
 };
 
 } // namespace
@@ -753,6 +798,82 @@ bool open_app(const Test &setup, const RunOptions &options, const std::string &f
               std::string *error)
 {
     return Run(setup, options, folder, true).by_hand(error);
+}
+
+class LiveTest::State
+{
+  public:
+    State(Test setup, RunOptions options, std::string folder)
+        : setup_(std::move(setup)), options_(std::move(options)),
+          run(setup_, options_, std::move(folder), false)
+    {
+    }
+
+  private:
+    Test setup_; // the run looks at these two
+    RunOptions options_;
+
+  public:
+    Run run;
+    std::size_t told = 0; // events
+};
+
+LiveTest::LiveTest(Test setup, RunOptions options, std::string folder)
+    : state_(std::make_unique<State>(std::move(setup), std::move(options), std::move(folder)))
+{
+}
+
+LiveTest::~LiveTest() = default;
+
+bool LiveTest::begin(std::string *error)
+{
+    return state_->run.prepare(error);
+}
+
+StepResult LiveTest::take(const Step &step)
+{
+    StepResult done = state_->run.one(step);
+    state_->run.hide(&done.text);
+    state_->run.hide(&done.message);
+    return done;
+}
+
+std::vector<Event> LiveTest::new_events()
+{
+    state_->run.session().running(); // notes an end
+    std::vector<Event> all = state_->run.timeline().events();
+    all.erase(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(state_->told));
+    state_->told += all.size();
+    for (Event &event : all)
+        state_->run.hide(&event.text);
+    return all;
+}
+
+std::string LiveTest::last_output(std::size_t lines) const
+{
+    std::string text = state_->run.session().last_output(lines);
+    state_->run.hide(&text);
+    return text;
+}
+
+Measured LiveTest::measured()
+{
+    return state_->run.session().measured();
+}
+
+bool LiveTest::app_runs()
+{
+    return state_->run.session().running();
+}
+
+const std::vector<PictureResult> &LiveTest::pictures() const
+{
+    return state_->run.pictures();
+}
+
+void LiveTest::end()
+{
+    state_->run.end();
 }
 
 } // namespace tester

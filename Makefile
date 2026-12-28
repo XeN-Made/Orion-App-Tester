@@ -7,6 +7,7 @@
 #   make test-windows   the same tests as a Windows program (from WSL)
 #   make lint       format, static analysis, file headers
 #   make format     put the code into its format
+#   make package    what people download, in dist/
 #
 # `make test ONLY=script` runs the tests with "script" in their names, PARTS=1 all of them in
 # one process.
@@ -33,6 +34,8 @@ LINUX_FLAGS := -O2 -g -pthread
 LINUX_OBJECTS := $(SOURCES:%=$(LINUX)/%.o)
 CHECKED := build/checked
 CHECKED_FLAGS := -O1 -g -pthread -fsanitize=address,undefined -fno-sanitize-recover=undefined
+# The only C here is stb. Its JPEG writer shifts bits out of an int and wants them gone.
+CHECKED_C_FLAGS := $(CHECKED_FLAGS) -fno-sanitize=shift
 CHECKED_OBJECTS := $(SOURCES:%=$(CHECKED)/%.o) $(TESTS:%=$(CHECKED)/%.o)
 
 # ---- Windows, with clang and an installed Visual Studio ----
@@ -46,7 +49,7 @@ WINDOWS_TARGET := --target=x86_64-pc-windows-msvc -Xmicrosoft-visualc-tools-root
 	-Xmicrosoft-windows-sdk-root "$(KIT)" -Xmicrosoft-windows-sdk-version "$(KIT_VERSION)"
 WINDOWS_FLAGS := -O2 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DUNICODE -D_UNICODE -D_CRT_SECURE_NO_WARNINGS -D_WIN32_WINNT=0x0A00
 WINDOWS_OBJECTS := $(SOURCES:%=$(WINDOWS)/%.o)
-WINDOWS_LIBRARIES := -lws2_32 -luser32 -lshell32 -ladvapi32
+WINDOWS_LIBRARIES := -lws2_32 -luser32 -lshell32 -ladvapi32 -lpdh
 
 # ---- Programs for the console, which the tests send to the test console ----
 # Built as a PS5 toolchain builds them, but without one: clang for the console's kind of
@@ -58,13 +61,15 @@ HELPER_FLAGS := --target=x86_64-unknown-freebsd -std=gnu11 -O1 -fPIC -ffreestand
 ONLY ?=
 PARTS ?= 6
 
-.PHONY: all linux windows test test-windows lint format clean
+.PHONY: all linux windows package test test-windows lint format clean
 all: linux $(if $(VC),windows)
 linux: $(LINUX)/ps5test
 windows: $(WINDOWS)/ps5test.exe
+package: $(LINUX)/ps5test $(if $(VC),$(WINDOWS)/ps5test.exe)
+	tools/package.sh $(VERSION) $^
 
 $(LINUX)/ps5test: $(LINUX_OBJECTS) $(LINUX)/src/main.cpp.o
-	$(CXX) $(LINUX_FLAGS) $^ -o $@
+	$(CXX) $(LINUX_FLAGS) -static-libstdc++ -static-libgcc $^ -o $@
 $(WINDOWS)/ps5test.exe: $(WINDOWS_OBJECTS) $(WINDOWS)/src/main.cpp.o
 	$(CXX) $(WINDOWS_TARGET) -fuse-ld=lld $^ $(WINDOWS_LIBRARIES) -o $@
 
@@ -79,13 +84,17 @@ $(CHECKED)/%.cpp.o: %.cpp
 	$(CXX) $(CXXFLAGS) $(CHECKED_FLAGS) -Itests -c $< -o $@
 $(CHECKED)/%.c.o: %.c
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(CHECKED_FLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) $(CHECKED_C_FLAGS) -c $< -o $@
 $(WINDOWS)/%.cpp.o: %.cpp
 	@mkdir -p $(@D)
 	$(CXX) $(WINDOWS_TARGET) $(CXXFLAGS) $(WINDOWS_FLAGS) -Itests -c $< -o $@
 $(WINDOWS)/%.c.o: %.c
 	@mkdir -p $(@D)
 	$(CC) $(WINDOWS_TARGET) $(CFLAGS) $(WINDOWS_FLAGS) -c $< -o $@
+
+# These have files inside, see src/service/texts.cpp.
+$(LINUX)/src/service/texts.cpp.o $(CHECKED)/src/service/texts.cpp.o $(WINDOWS)/src/service/texts.cpp.o: \
+	src/service/page.html docs/TESTS.md
 
 build/helpers/%.elf: tests/helpers/%.c tests/helpers/console.h
 	@mkdir -p $(@D)

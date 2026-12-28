@@ -8,11 +8,13 @@
 #include "base/net.hpp"
 #include "base/picture.hpp"
 #include "base/text.hpp"
+#include "hardware/pc.hpp"
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iostream>
 #include <thread>
 
 namespace tester::testing
@@ -153,11 +155,15 @@ class FakeApp
     {
         std::string elf;
         std::string port = "9021";
+        std::string address = "127.0.0.1";
         std::string error;
         read_file("app0/launch.elf", &elf);
         read_file("data/fake/loader-port.txt", &port);
+        read_file("data/fake/address.txt", &address); // its console's, when that is not the first
+        const auto number = static_cast<std::uint32_t>(std::atoi(address.c_str() + 8));
         Socket loader;
-        if (!loader.connect(std::atoi(port.c_str()), &error) || !loader.send_all(elf))
+        if (!loader.connect(std::atoi(port.c_str()), &error, kThisPc - 1 + number) ||
+            !loader.send_all(elf))
             std::printf("No loader: %s\n", error.c_str());
         loader.finish_sending();
     }
@@ -231,6 +237,11 @@ int child(const std::vector<std::string> &arguments)
         std::printf("%lu\n", other.start(options, &error) ? other.id() : 0);
     }
     std::fflush(stdout);
+    while (what == "busy") // until it is ended
+        clock_now(1.0);
+    if (what == "echo")
+        for (std::string line; std::getline(std::cin, line);)
+            std::printf("<%s>\n", line.c_str());
     if (what == "sleep" || what == "parent")
         std::this_thread::sleep_for(std::chrono::minutes(5));
     return what == "exit" ? std::atoi(value.c_str()) : 0;

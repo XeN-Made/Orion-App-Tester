@@ -39,6 +39,17 @@ __attribute__((noinline)) int mprotect(void *address, size_t size, int rights)
     return (int)result;
 }
 
+// The two bytes of a system call, 0F 05, turn up in numbers as well, and are none there.
+__attribute__((naked, noinline)) long numbers(void)
+{
+    __asm__("cmpl $0x050FFFFF, %edi\n\t"
+            "movabsq $0x0000050F00000001, %rax\n\t"
+            "testw $0x050F, %ax\n\t"
+            "movl $0x050F, %eax\n\t"
+            "leaq 0x050F(%rax,%rax,2), %rax\n\t"
+            "retq");
+}
+
 int main(void)
 {
     FILE *out = fopen("/data/kernel.txt", "w");
@@ -47,6 +58,7 @@ int main(void)
     fprintf(out, "firmware 0x%08x\n", kernel_get_fw_version());
     fprintf(out, "copyin %d\n", kernel_copyin("", 0, 0));
     fprintf(out, "protect %d\n", mprotect(out, 1, 1));
+    fprintf(out, "numbers 0x%lx\n", numbers());
     fclose(out);
     return 0;
 }

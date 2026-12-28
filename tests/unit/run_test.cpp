@@ -35,16 +35,20 @@ struct Bench
             __FILE__, __LINE__, error);
     }
 
-    TestResult run(const std::string &lines)
+    TestResult run(const std::string &lines, int console = 1) const
     {
         const std::string text = "write /data/fake/loader-port.txt " +
                                  std::to_string(options.loader_port) + "\ntest A test\n" + lines;
         std::vector<Test> tests;
         std::vector<std::string> errors;
-        parse_tests(text, temp / "a.ps5test", {}, &tests, &errors);
+        parse_tests(text, temp / "a.ps5test", {{"address", show_address(address_of(console))}},
+                    &tests, &errors);
         for (const std::string &error : errors)
             check(false, __FILE__, __LINE__, error);
-        return !tests.empty() ? run_test(tests[0], options, "01-A-test", false) : TestResult();
+        RunOptions own = options;
+        own.console = console;
+        return !tests.empty() ? run_test(tests[0], own, format("%02d-A-test", console), false)
+                              : TestResult();
     }
 
     bool in_report(std::string_view file) const
@@ -115,6 +119,34 @@ expect closed
     CHECK(bench.in_report("01-A-test/app-1.log") && bench.in_report("01-A-test/app-2.log") &&
           bench.in_report("01-A-test/timeline.txt"));
     CHECK(!bench.in_report("01-A-test/console")); // kept only after a failure
+}
+
+TEST(notes_a_first_picture_that_no_step_waits_for)
+{
+    Bench bench;
+    const TestResult result = bench.run(R"(game PPSA90001 Blue Harbor
+write /data/launch.txt
+  PPSA90001
+  TEST00001
+start
+press cross
+expect game PPSA90001
+wait 300ms
+close game
+wait 3s
+)");
+    check(result.passed, __FILE__, __LINE__, story(result));
+    std::int64_t started = 0;
+    std::vector<std::int64_t> pictures; // how long after its start each came
+    for (const Event &event : result.events)
+    {
+        if (event.text.starts_with("The app starts"))
+            started = event.at;
+        if (event.text.starts_with("The first picture"))
+            pictures.push_back(event.at - started);
+    }
+    REQUIRE(pictures.size() == 2);
+    check(pictures[1] < 2000, __FILE__, __LINE__, story(result));
 }
 
 TEST(leaves_an_empty_folder_where_a_drive_was)
@@ -314,6 +346,30 @@ TEST(starts_each_test_on_a_console_as_good_as_new)
         "expect file /data/homebrew/TEST00001/eboot.bin\nexpect file "
         "/user/appmeta/TEST00001/icon0.png\n");
     check(second.passed, __FILE__, __LINE__, story(second));
+}
+
+TEST(keeps_two_consoles_apart)
+{
+    // Both use the same ports at the same time, each at its own address.
+    const Bench bench;
+    const std::string port = std::to_string(free_port());
+    const auto run = [&](const std::string &game, int console)
+    {
+        return bench.run("write /data/fake/address.txt ${address}\ngame " + game +
+                             " Its game\nwrite /data/launch.txt " + game + "\nserve " + port +
+                             " /which " + game + "\nstart\npress cross\nexpect game " + game +
+                             " with level=3\nwait 1s\nexpect message " + game +
+                             " is starting\nexpect no file /data/homebrew/" +
+                             (console == 1 ? "PPSA90002" : "PPSA90001") + "\nclose game\n",
+                         console);
+    };
+    TestResult second;
+    std::thread other([&] { second = run("PPSA90002", 2); });
+    const TestResult first = run("PPSA90001", 1);
+    other.join();
+    check(first.passed, __FILE__, __LINE__, story(first));
+    check(second.passed, __FILE__, __LINE__, story(second));
+    CHECK(bench.in_report("01-A-test/app-1.log") && bench.in_report("02-A-test/app-1.log"));
 }
 
 TEST(runs_without_a_loader)

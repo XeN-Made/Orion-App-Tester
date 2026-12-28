@@ -212,6 +212,22 @@ bool parse_number(std::string_view text, std::int64_t *number)
     return true;
 }
 
+std::string base64(std::string_view bytes)
+{
+    constexpr char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (std::size_t i = 0; i < bytes.size(); i += 3)
+    {
+        unsigned group = 0;
+        for (std::size_t k = 0; k < 3; ++k)
+            group = (group << 8) |
+                    (i + k < bytes.size() ? static_cast<unsigned char>(bytes[i + k]) : 0u);
+        for (std::size_t k = 0; k < 4; ++k)
+            out += i + k <= bytes.size() ? kLetters[(group >> (18 - 6 * k)) & 63] : '=';
+    }
+    return out;
+}
+
 std::string html_escape(std::string_view text)
 {
     std::string out;

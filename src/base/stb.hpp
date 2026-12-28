@@ -14,4 +14,7 @@ extern "C"
     // A PNG file in memory, to be given to free().
     unsigned char *stbi_write_png_to_mem(const unsigned char *pixels, int stride_bytes, int width,
                                          int height, int channels, int *size);
+    using stbi_write_func = void(void *context, void *data, int size);
+    int stbi_write_jpg_to_func(stbi_write_func *write, void *context, int width, int height,
+                               int channels, const void *pixels, int quality);
 }

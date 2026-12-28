@@ -65,6 +65,41 @@ void fill_stat(const Facts &facts, Stat *out)
     out->block_size = 0x8000;
 }
 
+// ---- Room on a drive: the test says how much is free, and what helpers write takes of it ----
+
+// The room a file takes, which its drive has again once it is gone.
+std::uint64_t room_of(const fs::path &file)
+{
+    Facts facts;
+    return host_facts(file, &facts) == 0 && !facts.folder && facts.links == 1 ? facts.size : 0;
+}
+
+void give_room(const std::string &path, std::uint64_t bytes)
+{
+    if (bytes != 0)
+        world().ask({"give", path, std::to_string(bytes)});
+}
+
+// As much of a write as there is room for: what makes the file longer needs some.
+int write_at(const Open &open, const void *buffer, std::uint64_t size, std::int64_t offset,
+             std::int64_t *wrote)
+{
+    Facts facts;
+    if (size != 0 && host_facts(open.handle, &facts) == 0)
+    {
+        const std::uint64_t end =
+            size + (offset < 0 ? facts.size : static_cast<std::uint64_t>(offset));
+        const std::uint64_t needed = end > facts.size ? std::min(end - facts.size, size) : 0;
+        const std::int64_t given =
+            needed == 0 ? 0 : world().ask_number({"take", open.path, std::to_string(needed)});
+        if (given >= 0 && static_cast<std::uint64_t>(given) < needed)
+            size -= needed - static_cast<std::uint64_t>(given);
+        if (size == 0)
+            return kEnospc;
+    }
+    return host_write(open.handle, buffer, size, offset, wrote);
+}
+
 // open() and fcntl() have "..." at their end; whole numbers arrive the same way without it.
 CONSOLE int c_open(const char *path, int flags, int)
 {
@@ -74,8 +109,10 @@ CONSOLE int c_open(const char *path, int flags, int)
     auto open = std::make_shared<Open>();
     open->path = full_path(path);
     open->flags = flags;
+    const std::uint64_t emptied = (flags & kTruncate) != 0 ? room_of(where) : 0;
     if (const int code = host_open(where, flags, &open->handle); code != 0)
         return fail(code);
+    give_room(open->path, emptied);
     Facts facts;
     if (host_facts(open->handle, &facts) == 0 && facts.folder)
         open->is = Open::Is::folder;
@@ -114,7 +151,7 @@ CONSOLE std::int64_t c_pwrite(int number, const void *buffer, std::uint64_t size
     if (offset < 0)
         return fail(kEinval);
     std::int64_t wrote = 0;
-    const int code = host_write(open->handle, buffer, size, offset, &wrote);
+    const int code = write_at(*open, buffer, size, offset, &wrote);
     return code != 0 ? fail(code) : wrote;
 }
 
@@ -158,7 +195,7 @@ CONSOLE std::int64_t c_write(int number, const void *buffer, std::uint64_t size)
     const std::lock_guard lock(open->mutex);
     const bool append = (open->flags & kAppend) != 0;
     std::int64_t wrote = 0;
-    const int code = host_write(open->handle, buffer, size, append ? -1 : open->offset, &wrote);
+    const int code = write_at(*open, buffer, size, append ? -1 : open->offset, &wrote);
     if (append)
     {
         Facts facts;
@@ -280,16 +317,27 @@ CONSOLE int c_mkdir(const char *path, int)
     return one_path<host_make_folder>(path);
 }
 
+CONSOLE int c_unlink(const char *path)
+{
+    fs::path where;
+    if (const int code = on_pc(path, &where); code != 0)
+        return fail(code);
+    const std::uint64_t room = room_of(where);
+    if (const int code = host_remove_file(where); code != 0)
+        return fail(code);
+    give_room(full_path(path), room);
+    return 0;
+}
+
 CONSOLE int c_remove(const char *path)
 {
     fs::path where;
     if (const int code = on_pc(path, &where); code != 0)
         return fail(code);
     Facts facts;
-    int code = host_facts(where, &facts);
-    if (code == 0)
-        code = facts.folder ? host_remove_folder(where) : host_remove_file(where);
-    return code != 0 ? fail(code) : 0;
+    if (const int code = host_facts(where, &facts); code != 0)
+        return fail(code);
+    return facts.folder ? one_path<host_remove_folder>(path) : c_unlink(path);
 }
 
 CONSOLE int c_rename(const char *from, const char *to)
@@ -309,8 +357,11 @@ CONSOLE int c_rename(const char *from, const char *to)
     };
     if (drive(full_path(from)) != drive(full_path(to)))
         return fail(kExdev);
-    const int code = host_rename(source, target);
-    return code != 0 ? fail(code) : 0;
+    const std::uint64_t room = source == target ? 0 : room_of(target);
+    if (const int code = host_rename(source, target); code != 0)
+        return fail(code);
+    give_room(full_path(to), room);
+    return 0;
 }
 
 CONSOLE int c_ftruncate(int number, std::int64_t size)
@@ -318,8 +369,13 @@ CONSOLE int c_ftruncate(int number, std::int64_t size)
     const std::shared_ptr<Open> open = descriptor(number);
     if (open == nullptr || open->is != Open::Is::file)
         return fail(open == nullptr ? kEbadf : kEinval);
-    const int code = host_truncate(open->handle, size);
-    return code != 0 ? fail(code) : 0;
+    Facts before;
+    host_facts(open->handle, &before);
+    if (const int code = host_truncate(open->handle, size); code != 0)
+        return fail(code);
+    if (const auto now = static_cast<std::uint64_t>(size); now < before.size)
+        give_room(open->path, before.size - now);
+    return 0;
 }
 
 CONSOLE int c_truncate(const char *path, std::int64_t size)
@@ -625,7 +681,19 @@ CONSOLE int c_fstatfs(int number, Statfs *out)
     return c_statfs(open->path.c_str(), out);
 }
 
-// A system call made directly answers the error itself instead of -1.
+// A system call made directly answers in 64 bits. For an error it is -1 here, as the error's
+// number could be taken for a descriptor.
+CONSOLE std::int64_t raw_open(const char *path, int flags, int mode)
+{
+    return c_open(path, flags, mode);
+}
+
+CONSOLE std::int64_t raw_close(int number)
+{
+    return c_close(number);
+}
+
+// These answer the error itself instead of -1.
 CONSOLE int raw_statfs(const char *path, Statfs *out)
 {
     return statfs_code(path, out);
@@ -751,7 +819,7 @@ void add_files(Table *table)
     table->add("access", c_access);
     table->add("mkdir", c_mkdir);
     table->add("rmdir", one_path<host_remove_folder>);
-    table->add("unlink", one_path<host_remove_file>);
+    table->add("unlink", c_unlink);
     table->add("remove", c_remove);
     table->add("rename", c_rename);
     table->add("ftruncate", c_ftruncate);
@@ -780,6 +848,9 @@ void add_files(Table *table)
     table->add("closedir", c_closedir);
     table->add("statfs", c_statfs);
     table->add("fstatfs", c_fstatfs);
+    table->add("system call 4", c_write);
+    table->add("system call 5", raw_open);
+    table->add("system call 6", raw_close);
     table->add("system call 396", raw_statfs);
     table->add("system call 397", raw_fstatfs);
     table->add("statvfs", c_statvfs);

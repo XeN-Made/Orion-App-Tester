@@ -100,6 +100,19 @@ bool save_picture(const fs::path &path, const Picture &picture, std::string *err
     return ok;
 }
 
+std::string jpeg_of(const Picture &picture, int quality)
+{
+    std::string out;
+    stbi_write_jpg_to_func(
+        [](void *context, void *data, int size)
+        {
+            static_cast<std::string *>(context)->append(static_cast<const char *>(data),
+                                                        static_cast<std::size_t>(size));
+        },
+        &out, picture.width, picture.height, 4, picture.rgba.data(), quality);
+    return out;
+}
+
 bool is_blank(const Picture &picture)
 {
     if (picture.width <= 0 || picture.height <= 0)

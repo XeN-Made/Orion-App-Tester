@@ -64,7 +64,7 @@ TEST(explains_itself)
 {
     Desk desk;
     CHECK_EQUAL(desk.type({"--help"}), 0);
-    CHECK_CONTAINS(desk.printed, "ps5test run <app folder> <tests>...");
+    CHECK_CONTAINS(desk.printed, "ps5test run <app folder> [tests]...");
     CHECK_EQUAL(desk.type({}), 2);
     CHECK_EQUAL(desk.type({"--version"}), 0);
     CHECK_CONTAINS(desk.printed, "ps5test 0.");
@@ -74,8 +74,8 @@ TEST(explains_itself)
     CHECK_CONTAINS(desk.printed, "there is no option --fast");
     CHECK_EQUAL(desk.type({"run"}), 2);
     CHECK_CONTAINS(desk.printed, "which app?");
-    CHECK_EQUAL(desk.type({"run", "TEST00001"}), 2);
-    CHECK_CONTAINS(desk.printed, "which tests?");
+    CHECK_EQUAL(desk.type({"run", "TEST00001", "--hardware", "ps6"}), 2);
+    CHECK_CONTAINS(desk.printed, "--hardware is pc, ps5, ps5-slim or ps5-pro");
 }
 
 TEST(runs_tests_and_says_how_it_went)
@@ -99,6 +99,35 @@ TEST(runs_tests_and_says_how_it_went)
     CHECK_EQUAL(desk.file("ps5test-report/2026-notes/mine.txt"), "of my own");
 }
 
+TEST(runs_like_a_ps5)
+{
+    Desk desk;
+    CHECK_EQUAL(desk.run("loader off\ntest Shows\nstart\nwait 4s\n",
+                         {"--hardware", "ps5-pro", "--at-once", "4"}),
+                0);
+    CHECK_CONTAINS(desk.printed, "one after the other");
+    CHECK_CONTAINS(desk.printed, "Like a PS5 Pro: ");
+    CHECK_CONTAINS(desk.printed, "on a PS5 Pro.");
+    CHECK_CONTAINS(desk.file("ps5test-report/results.json"), "\"hardware\": \"ps5-pro\"");
+    CHECK_CONTAINS(desk.file("ps5test-report/index.html"), "Speed and load");
+}
+
+TEST(takes_what_the_settings_say)
+{
+    Desk desk;
+    const std::string test = "loader off\ntest Shows\nstart\n";
+    CHECK_EQUAL(desk.run(test), 0);
+    CHECK_CONTAINS(desk.file("ps5test-report/results.json"), "\"hardware\": \"pc\"");
+    write_file(desk.temp / "home/settings.json", "{\"hardware\": \"ps5\"}");
+    CHECK_EQUAL(desk.run(test), 0);
+    CHECK_CONTAINS(desk.file("ps5test-report/results.json"), "\"hardware\": \"ps5\"");
+    CHECK_EQUAL(desk.run(test, {"--hardware=pc"}), 0); // the command line goes first
+    CHECK_CONTAINS(desk.file("ps5test-report/results.json"), "\"hardware\": \"pc\"");
+    write_file(desk.temp / "home/settings.json", "{\"atOnce\": 400}");
+    CHECK_EQUAL(desk.run(test), 2);
+    CHECK_CONTAINS(desk.printed, "settings.json cannot be used");
+}
+
 TEST(runs_nothing_when_a_test_is_written_wrong)
 {
     Desk desk;
@@ -108,6 +137,13 @@ TEST(runs_nothing_when_a_test_is_written_wrong)
     CHECK(!fs::exists(desk.temp / "ps5test-report"));
     CHECK_EQUAL(desk.run("test One\nstart\n", {"--only", "Two"}), 2);
     CHECK_CONTAINS(desk.printed, "no test has \"Two\" in its name");
+    CHECK_EQUAL(
+        desk.run("define pace usual\ntest One\nstart\nwait ${pace}\n", {"--define", "pase=quick"}),
+        2);
+    CHECK_CONTAINS(desk.printed, "a.ps5test:4: ");
+    CHECK_EQUAL(
+        desk.run("define pace 1s\ntest One\nstart\nwait ${pace}\n", {"--define", "pase=2s"}), 2);
+    CHECK_CONTAINS(desk.printed, "nothing in them has ${pase}: --define pase=2s changes nothing");
 }
 
 TEST(keeps_a_folder_that_is_no_report)
@@ -153,6 +189,18 @@ TEST(fails_a_package_a_console_would_not_take)
     CHECK_CONTAINS(desk.printed, "Nothing was found.");
 }
 
+TEST(fills_in_the_version_of_the_app)
+{
+    Desk desk;
+    const std::string seen = "loader off\nwrite /data/seen.txt ${version}\n"
+                             "test One\nstart\nexpect file /data/seen.txt is ";
+    CHECK_EQUAL(desk.run(seen + "01.020.000\n"), 0);
+    CHECK_EQUAL(desk.run(seen + "2\n", {"--define", "version=2"}), 0);
+    write_file(desk.package.folder / "sce_sys" / "param.json", "{\"titleId\": \"TEST00001\"}");
+    CHECK_EQUAL(desk.run(seen + "1\n"), 2);
+    CHECK_CONTAINS(desk.printed, "there is no value for ${version}");
+}
+
 TEST(runs_a_folder_of_tests)
 {
     Desk desk;
@@ -162,6 +210,59 @@ TEST(runs_a_folder_of_tests)
     CHECK_EQUAL(desk.type({"run", "TEST00001", "suite", "--program", text_of(own_program())}), 0);
     CHECK_CONTAINS(desk.printed, "Test 1 of 2: First");
     CHECK_CONTAINS(desk.printed, "Test 2 of 2: Second");
+}
+
+TEST(runs_several_tests_at_once)
+{
+    Desk desk;
+    const std::string tests = "loader off\nwrite /data/where.txt ${address}\n"
+                              "test Takes longer\nstart\nwait 1500ms\n"
+                              "test Is quick\nstart\n"
+                              "test Names the first\nstart\n"
+                              "expect file /data/where.txt is 127.0.0.1\n"
+                              "test Is alone\nalone\nstart\n"
+                              "expect file /data/where.txt is ${address}\n"
+                              "test Is the last\nstart\n";
+    CHECK_EQUAL(desk.run(tests, {"--at-once", "3"}), 0);
+    CHECK_CONTAINS(desk.printed, "5 tests, 3 at once");
+    CHECK_CONTAINS(desk.printed, "   5 of 5  passed  Is alone (");
+    CHECK_CONTAINS(desk.printed, "Passed: 5 of 5 tests passed");
+    CHECK(desk.printed.find("Test 1 of") == std::string::npos);
+    CHECK(fs::exists(desk.temp / "home/apps/TEST00001/console-3"));
+    CHECK_CONTAINS(desk.file("ps5test-report/results.json"), "\"atOnce\": 3");
+    CHECK_CONTAINS(desk.file("ps5test-report/index.html"), ", 3 tests at once</span>");
+    // Whichever ended first, the results are in the order of the file.
+    const std::string results = desk.file("ps5test-report/results.txt");
+    std::size_t at = 0;
+    for (const char *name :
+         {"Takes longer", "Is quick", "Names the first", "Is alone", "Is the last"})
+    {
+        const std::size_t next = results.find(name);
+        check(next != std::string::npos && next > at, __FILE__, __LINE__, name);
+        at = next;
+    }
+}
+
+TEST(tells_which_of_several_tests_failed)
+{
+    Desk desk;
+    CHECK_EQUAL(desk.run("loader off\ntest Good\nstart\ntest Bad\nstart\n"
+                         "expect file /data/none.txt within 100ms\n",
+                         {"--at-once", "2"}),
+                1);
+    CHECK_CONTAINS(desk.printed, " of 2  FAILED  Bad (");
+    CHECK_CONTAINS(desk.printed,
+                   "          line 6: expect file /data/none.txt within 100ms: it is not there");
+    CHECK_CONTAINS(desk.printed, "Failed: 1 of 2 tests passed");
+    // One test has nothing to run beside it, and is told as it happens.
+    CHECK_EQUAL(desk.run("loader off\ntest One\nstart\n", {"--at-once", "3"}), 0);
+    CHECK_CONTAINS(desk.printed, "Test 1 of 1: One");
+    CHECK_CONTAINS(desk.file("ps5test-report/results.json"), "\"atOnce\": 1");
+    for (const char *wrong : {"0", "17", "many"})
+    {
+        CHECK_EQUAL(desk.run("loader off\ntest One\nstart\n", {"--at-once", wrong}), 2);
+        CHECK_CONTAINS(desk.printed, "--at-once wants a number from 1 to 16");
+    }
 }
 
 TEST(finds_its_own_folder_from_where_it_was_started)

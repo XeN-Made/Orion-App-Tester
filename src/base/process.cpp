@@ -19,9 +19,12 @@
 #include <cerrno>
 #include <condition_variable>
 #include <csignal>
+#include <deque>
 #include <fcntl.h>
 #include <functional>
+#include <future>
 #include <mutex>
+#include <sched.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -145,19 +148,14 @@ class Starter
     static void run(const std::function<void()> &work)
     {
         static Starter *const only = new Starter;
-        std::unique_lock lock(only->mutex_);
-        only->free_.wait(lock, [] { return only->work_ == nullptr; });
-        bool done = false;
-        const std::function<void()> all = [&]
+        std::packaged_task<void()> task(work);
+        std::future<void> done = task.get_future();
         {
-            work();
-            done = true;
-        };
-        only->work_ = &all;
-        only->changed_.notify_one();
-        only->finished_.wait(lock, [&] { return done; });
-        only->work_ = nullptr;
-        only->free_.notify_one();
+            const std::lock_guard lock(only->mutex_);
+            only->waiting_.push_back(std::move(task));
+        }
+        only->more_.notify_one();
+        done.get();
     }
 
   private:
@@ -166,25 +164,24 @@ class Starter
         std::thread(
             [this]
             {
-                std::unique_lock lock(mutex_);
-                const std::function<void()> *last = nullptr;
                 while (true)
                 {
-                    changed_.wait(lock, [&] { return work_ != nullptr && work_ != last; });
-                    last = work_;
-                    (*work_)();
-                    finished_.notify_all();
-                    free_.wait(lock, [&] { return work_ != last; });
-                    last = nullptr;
-                    free_.notify_one();
+                    std::packaged_task<void()> task;
+                    {
+                        std::unique_lock lock(mutex_);
+                        more_.wait(lock, [this] { return !waiting_.empty(); });
+                        task = std::move(waiting_.front());
+                        waiting_.pop_front();
+                    }
+                    task();
                 }
             })
             .detach();
     }
 
     std::mutex mutex_;
-    std::condition_variable changed_, finished_, free_;
-    const std::function<void()> *work_ = nullptr;
+    std::condition_variable more_;
+    std::deque<std::packaged_task<void()>> waiting_;
 };
 
 #endif
@@ -205,6 +202,7 @@ void Process::release()
         CloseHandle(process_);
     if (output_ != nullptr)
         CloseHandle(output_);
+    close_input();
     process_ = nullptr;
     output_ = nullptr;
 }
@@ -243,8 +241,13 @@ bool Process::start(const ProcessOptions &options, std::string *error)
             return false;
         }
     }
-    const HANDLE nothing = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                       &inherit, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE nothing = nullptr; // what it reads: nothing, unless we write to it
+    HANDLE our_end = nullptr;
+    if (options.input && CreatePipe(&nothing, &our_end, &inherit, 1 << 16) != 0)
+        SetHandleInformation(our_end, HANDLE_FLAG_INHERIT, 0);
+    else
+        nothing = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
     // Only these handles go to the new program: with two started at once, each would
     // otherwise hold the other's pipe open and its output would never end.
@@ -284,13 +287,18 @@ bool Process::start(const ProcessOptions &options, std::string *error)
     {
         if (read_end != nullptr)
             CloseHandle(read_end);
+        if (our_end != nullptr)
+            CloseHandle(our_end);
         return false;
     }
+    if (options.processors != 0)
+        SetProcessAffinityMask(made.hProcess, static_cast<DWORD_PTR>(options.processors));
     AssignProcessToJobObject(job(), made.hProcess);
     ResumeThread(made.hThread);
     CloseHandle(made.hThread);
     process_ = made.hProcess;
     output_ = read_end;
+    input_ = our_end;
     id_ = made.dwProcessId;
     started_ = true;
     return true;
@@ -336,6 +344,26 @@ std::size_t Process::read(char *buffer, std::size_t size)
     return got;
 }
 
+bool Process::write(std::string_view text)
+{
+    while (!text.empty())
+    {
+        DWORD written = 0;
+        const DWORD piece = static_cast<DWORD>(std::min<std::size_t>(text.size(), 1 << 16));
+        if (input_ == nullptr || WriteFile(input_, text.data(), piece, &written, nullptr) == 0)
+            return false;
+        text.remove_prefix(written);
+    }
+    return true;
+}
+
+void Process::close_input()
+{
+    if (input_ != nullptr)
+        CloseHandle(input_);
+    input_ = nullptr;
+}
+
 fs::path own_program()
 {
     std::wstring name(32768, L'\0');
@@ -359,6 +387,7 @@ void Process::release()
     if (output_ >= 0)
         close(output_);
     output_ = -1;
+    close_input();
 }
 
 bool Process::start(const ProcessOptions &options, std::string *error)
@@ -390,7 +419,15 @@ bool Process::start(const ProcessOptions &options, std::string *error)
             return false;
         }
     }
-    const int nothing = open("/dev/null", O_RDONLY | O_CLOEXEC);
+    int inputs[2] = {-1, -1};
+    if (options.input && pipe2(inputs, O_CLOEXEC) != 0)
+        inputs[0] = inputs[1] = -1;
+    const int nothing = inputs[0] >= 0 ? inputs[0] : open("/dev/null", O_RDONLY | O_CLOEXEC);
+    cpu_set_t processors;
+    CPU_ZERO(&processors);
+    for (unsigned i = 0; i < 64; ++i)
+        if (((options.processors >> i) & 1) != 0)
+            CPU_SET(i, &processors);
 
     // Everything the child needs is made before the fork: after it, only
     // the plainest system calls are allowed in a program with threads.
@@ -416,48 +453,65 @@ bool Process::start(const ProcessOptions &options, std::string *error)
     for (std::string &entry : environment)
         envp.push_back(entry.data());
     envp.push_back(nullptr);
-    int trouble[2] = {-1, -1};
-    if (pipe2(trouble, O_CLOEXEC) != 0)
-        trouble[0] = trouble[1] = -1;
     const pid_t parent = getpid();
     pid_t child = -1;
-    Starter::run(
-        [&]
-        {
-            child = fork();
-            if (child != 0)
-                return;
-            prctl(PR_SET_PDEATHSIG, SIGKILL);
-            if (getppid() != parent)
+    // Gives back why it did not start, or 0.
+    const auto begin = [&]
+    {
+        int trouble[2] = {-1, -1};
+        if (pipe2(trouble, O_CLOEXEC) != 0)
+            return errno;
+        int code = 0;
+        Starter::run(
+            [&]
+            {
+                child = fork();
+                if (child < 0)
+                    code = errno;
+                if (child != 0)
+                    return;
+                prctl(PR_SET_PDEATHSIG, SIGKILL);
+                if (getppid() != parent)
+                    _exit(127);
+                dup2(nothing, 0);
+                dup2(out, 1);
+                dup2(out, 2);
+                if (options.processors != 0)
+                    sched_setaffinity(0, sizeof(processors), &processors);
+                if (options.folder.empty() || chdir(options.folder.c_str()) == 0)
+                    execve(argv[0], argv.data(), envp.data());
+                const int why = errno;
+                [[maybe_unused]] const ssize_t told = ::write(trouble[1], &why, sizeof(why));
                 _exit(127);
-            dup2(nothing, 0);
-            dup2(out, 1);
-            dup2(out, 2);
-            if (options.folder.empty() || chdir(options.folder.c_str()) == 0)
-                execve(argv[0], argv.data(), envp.data());
-            const int code = errno;
-            [[maybe_unused]] const ssize_t told = write(trouble[1], &code, sizeof(code));
-            _exit(127);
-        });
+            });
+        close(trouble[1]);
+        // The pipe ends without a word when the program begins.
+        if (child > 0 && ::read(trouble[0], &code, sizeof(code)) == sizeof(code))
+            waitpid(child, nullptr, 0);
+        close(trouble[0]);
+        return code;
+    };
+    int code = begin();
+    // A program we have just written can still be open for writing: in one that another thread
+    // starts at the same moment, which has our open files until it begins.
+    for (int attempt = 0; code == ETXTBSY && attempt < 200; ++attempt)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        code = begin();
+    }
     close(out);
     close(nothing);
-    if (trouble[1] >= 0)
-        close(trouble[1]);
-    int code = child < 0 ? errno : 0;
-    if (child > 0 && trouble[0] >= 0 && ::read(trouble[0], &code, sizeof(code)) != sizeof(code))
-        code = 0;
-    if (trouble[0] >= 0)
-        close(trouble[0]);
     if (code != 0)
     {
-        if (child > 0)
-            waitpid(child, nullptr, 0);
         if (ends[0] >= 0)
             close(ends[0]);
+        if (inputs[1] >= 0)
+            close(inputs[1]);
         *error = "cannot start " + text_of(options.program) + ": " + std::strerror(code);
         return false;
     }
     output_ = ends[0];
+    input_ = inputs[1];
     id_ = static_cast<unsigned long>(child);
     started_ = true;
     return true;
@@ -508,6 +562,39 @@ std::size_t Process::read(char *buffer, std::size_t size)
     while ((got = ::read(output_, buffer, size)) < 0 && errno == EINTR)
         continue;
     return got > 0 ? static_cast<std::size_t>(got) : 0;
+}
+
+// A program that has ended would end us with a signal, so that one is kept away here.
+bool Process::write(std::string_view text)
+{
+    sigset_t broken;
+    sigset_t before;
+    sigemptyset(&broken);
+    sigaddset(&broken, SIGPIPE);
+    pthread_sigmask(SIG_BLOCK, &broken, &before);
+    bool good = input_ >= 0;
+    while (good && !text.empty())
+    {
+        const ssize_t written = ::write(input_, text.data(), text.size());
+        if (written > 0)
+            text.remove_prefix(static_cast<std::size_t>(written));
+        else
+            good = written < 0 && errno == EINTR;
+    }
+    if (!good)
+    {
+        const timespec now{};
+        sigtimedwait(&broken, nullptr, &now); // takes the signal that waits for us
+    }
+    pthread_sigmask(SIG_SETMASK, &before, nullptr);
+    return good;
+}
+
+void Process::close_input()
+{
+    if (input_ >= 0)
+        close(input_);
+    input_ = -1;
 }
 
 fs::path own_program()

@@ -70,7 +70,8 @@ TEST(refuses_a_title_while_another_is_in_front)
     stage.write("/data/launch.txt", "PPSA90001\n");
     REQUIRE_MESSAGE(stage.app->start(&stage.error), stage.error);
     REQUIRE(stage.send("launch"));
-    REQUIRE(stage.wait([&] { return stage.there("/data/launched.txt"); }));
+    // The file is there a moment before its line is.
+    REQUIRE(stage.wait([&] { return contains(stage.read("/data/launched.txt"), "\n"); }));
     CHECK_EQUAL(stage.read("/data/launched.txt"), "with the app in front 0x8094000f\n");
     CHECK_EQUAL(stage.console->game_in_front(), "");
     stage.app->close();

@@ -627,6 +627,14 @@ int on_pc(const char *console_path, fs::path *path)
     if (names.size() >= 3 && names[0] == "mnt" && names[1] == "sandbox" && names[2] == sandbox)
         names.erase(names.begin(), names.begin() + 3);
     *path = world().root;
+    // Where the app is installed is a link to its /app0 here. Straight there instead: Windows
+    // keeps what packaged programs make through a link below AppData in a place of their own.
+    if (names.size() >= 3 && names[0] == "data" && names[1] == "homebrew" &&
+        names[2] == world().app)
+    {
+        names.erase(names.begin(), names.begin() + 3);
+        *path /= "app0";
+    }
 #ifdef _WIN32
     // USB drives keep names the way Windows does; the console's own drive does not.
     const bool strict = !(names.size() >= 2 && names[0] == "mnt" && names[1].starts_with("usb"));

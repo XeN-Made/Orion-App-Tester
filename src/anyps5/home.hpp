@@ -66,6 +66,9 @@ class HomeLock
     std::intptr_t file_ = -1;
 };
 
+// Makes the tester's folder if it is not there yet. False where take() would not work either.
+bool make_home(const Home &home, std::string *error);
+
 using Say = std::function<void(const std::string &)>;
 
 // Whether AnyPS5 is in place; error says what to do when it is not.

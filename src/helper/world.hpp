@@ -28,11 +28,12 @@ namespace tester::helper
 
 struct World
 {
-    fs::path root;              // the test console's folder
-    std::string name;           // this helper's file name
-    std::string app;            // the title ID of the app under test
-    std::uint32_t firmware = 0; // as the console says it: 0x09600000 is 9.60
-    bool open_network = false;  // may listen on the network, not only on this computer
+    fs::path root;                   // the test console's folder
+    std::string name;                // this helper's file name
+    std::string app;                 // the title ID of the app under test
+    std::uint32_t firmware = 0;      // as the console says it: 0x09600000 is 9.60
+    bool open_network = false;       // may listen on the network, not only on this computer
+    std::uint32_t address = kThisPc; // where the test console is; to a helper it is 127.0.0.1
 
     // Asks the tester and waits for its answer, one line each way.
     std::vector<std::string> ask(const std::vector<std::string> &question);

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "elf/elf.hpp"
+#include "helper/start_up.hpp"
 #include "helper/world.hpp"
 
 #include <cstdint>
@@ -25,6 +26,7 @@ class Image
     // calling it ends the helper with a message that names it.
     bool load(const elf::File &file, const Table &table, std::string *error);
 
+    StartUp start_up = nullptr; // what the SDK runs before all of it; null: there is none
     Start main = nullptr;
     std::vector<Plain> first; // to be called before main, in this order
     std::vector<Plain> last;  // and after it
@@ -46,6 +48,7 @@ class Image
     void jump_to(std::uint64_t at, const void *target);
     bool replace(const elf::Symbol &function, const void *target); // false: too short for it
     bool is_replaced(std::uint64_t address) const;
+    bool is_distance(const std::uint8_t *code, const elf::Segment &segment, std::uint64_t at) const;
 
     const elf::File *file_ = nullptr;
     const Table *table_ = nullptr;

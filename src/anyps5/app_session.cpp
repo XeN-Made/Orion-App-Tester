@@ -94,7 +94,8 @@ std::string button_names()
 
 AppSession::AppSession(const AppFolders &folders, Timeline &timeline, fs::path logs,
                        Options options)
-    : folders_(folders), timeline_(timeline), logs_(std::move(logs)), options_(std::move(options))
+    : folders_(folders), timeline_(timeline), logs_(std::move(logs)), options_(std::move(options)),
+      meter_(options_.hardware)
 {
     std::error_code code;
     fs::create_directories(logs_, code);
@@ -157,8 +158,11 @@ bool AppSession::start(std::string *error)
     }
     options.environment.insert(options.environment.end(), options_.environment.begin(),
                                options_.environment.end());
+    if (options_.hardware.console != nullptr)
+        options.processors = only_cores(kConsoleCores);
     if (!process_.start(options, error))
         return false;
+    meter_.begin(process_.id());
     ++starts_;
     started_at_ = timeline_.now();
     closed_by_us_ = false;
@@ -175,6 +179,8 @@ bool AppSession::running()
     const bool now = process_.running();
     if (!now)
         note_end();
+    else if (first_frame_ < 0)
+        read_frames(); // a helper may have started it, and no step asks for its first picture
     return now;
 }
 
@@ -184,6 +190,8 @@ void AppSession::note_end()
         return;
     end_noted_ = true;
     read_frames();
+    meter_.end();
+    add_pictures(&pictures_);
     // AnyPS5's own account of the run, which it writes when the app ends by itself.
     std::error_code none;
     if (fs::exists(folders_.console / kEngineReport, none))
@@ -226,6 +234,7 @@ void AppSession::close()
     if (!running())
         return;
     closed_by_us_ = true;
+    meter_.end(); // while there is something to look at
     process_.kill();
     note_end();
 }
@@ -276,6 +285,7 @@ void AppSession::read_frames()
                 first_frame_ = timeline_.now() - started_at_;
                 timeline_.add(Kind::app, "The first picture is on the screen after " +
                                              show_duration(first_frame_));
+                meter_.drawing();
             }
             shown_.push_back({static_cast<std::int64_t>(line["t_ns"].number_or(0)),
                               static_cast<std::int64_t>(line["n"].number_or(0))});
@@ -310,6 +320,49 @@ double AppSession::speed(std::int64_t milliseconds)
                                     { return last.time - shown.time <= milliseconds * 1000000; });
     const double seconds = static_cast<double>(last.time - first->time) / 1e9;
     return seconds > 0.0 ? static_cast<double>(last.frame - first->frame) / seconds : -1.0;
+}
+
+void AppSession::add_pictures(Measured *sum) const
+{
+    constexpr std::int64_t kSecond = 1000000000;
+    if (shown_.size() < 2)
+        return;
+    const auto seconds = [](const Shown &from, const Shown &to)
+    { return static_cast<double>(to.time - from.time) / static_cast<double>(kSecond); };
+    const auto pictures = [](const Shown &from, const Shown &to)
+    { return static_cast<double>(to.frame - from.frame); };
+    sum->seconds += seconds(shown_.front(), shown_.back());
+    sum->frames += pictures(shown_.front(), shown_.back());
+    // While an app still loads its first screen it may well be slow; that is not what is meant.
+    for (std::size_t first = 0, last = 0; first < shown_.size(); ++first)
+    {
+        if (shown_[first].time - shown_.front().time < 2 * kSecond)
+            continue;
+        while (last < shown_.size() && shown_[last].time - shown_[first].time < kSecond)
+            ++last;
+        if (last == shown_.size())
+            break;
+        const double speed =
+            pictures(shown_[first], shown_[last]) / seconds(shown_[first], shown_[last]);
+        if (sum->slowest <= 0.0 || speed < sum->slowest)
+            sum->slowest = speed;
+    }
+}
+
+Measured AppSession::measured()
+{
+    const std::lock_guard lock(mutex_);
+    running(); // notes an end
+    Measured out = meter_.result();
+    out.seconds = pictures_.seconds;
+    out.frames = pictures_.frames;
+    out.slowest = pictures_.slowest;
+    if (!end_noted_)
+    {
+        read_frames();
+        add_pictures(&out);
+    }
+    return out;
 }
 
 bool AppSession::send(const Hold &hold, std::int64_t milliseconds, std::string *error)

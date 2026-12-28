@@ -121,6 +121,8 @@ struct SocketOpen : Open
     SocketOpen &operator=(const SocketOpen &) = delete;
 };
 
+// A helper knows the test console it runs on as 127.0.0.1. With several at once that is another
+// address on the PC for each of them, which the helper never gets to see.
 bool to_native(const void *address, std::uint32_t size, sockaddr_in *out)
 {
     SockaddrIn in{};
@@ -138,7 +140,7 @@ bool to_native(const void *address, std::uint32_t size, sockaddr_in *out)
     *out = {};
     out->sin_family = AF_INET;
     out->sin_port = in.port;
-    out->sin_addr.s_addr = in.address;
+    out->sin_addr.s_addr = in.address == htonl(kThisPc) ? htonl(world().address) : in.address;
     return true;
 }
 
@@ -150,16 +152,16 @@ void from_native(const sockaddr_in &in, void *address, std::uint32_t *size)
     out.length = sizeof(out);
     out.family = kInet;
     out.port = in.sin_port;
-    out.address = in.sin_addr.s_addr;
+    out.address =
+        in.sin_addr.s_addr == htonl(world().address) ? htonl(kThisPc) : in.sin_addr.s_addr;
     std::memcpy(address, &out, std::min<std::size_t>(*size, sizeof(out)));
     *size = sizeof(out);
 }
 
 std::string show(const sockaddr_in &address)
 {
-    const std::uint32_t value = ntohl(address.sin_addr.s_addr);
-    return format("%u.%u.%u.%u:%u", value >> 24, (value >> 16) & 255, (value >> 8) & 255,
-                  value & 255, static_cast<unsigned>(ntohs(address.sin_port)));
+    return show_address(ntohl(address.sin_addr.s_addr)) +
+           format(":%u", static_cast<unsigned>(ntohs(address.sin_port)));
 }
 
 CONSOLE int c_socket(int family, int type, int protocol)
@@ -196,7 +198,7 @@ CONSOLE int c_bind(int number, const void *address, std::uint32_t size)
         return -1;
     if (where.sin_addr.s_addr == htonl(INADDR_ANY) && !world().open_network)
     {
-        where.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        where.sin_addr.s_addr = htonl(world().address);
         world().note(Kind::helper,
                      world().name + format(" listens on port %u, here for this computer only "
                                            "(\"network open\" in the test lifts that)",

@@ -9,9 +9,16 @@
 #include "base/process.hpp"
 #include "base/text.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <thread>
+
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 // The helpers' files, inside this program.
 #ifdef _WIN32
@@ -28,6 +35,8 @@
 
 EMBED(everything);
 EMBED(faults);
+EMBED(firmware);
+EMBED(full);
 EMBED(kernel);
 EMBED(launch);
 EMBED(raw);
@@ -46,6 +55,8 @@ std::string helper_elf(std::string_view name)
     static constexpr Embedded kAll[] = {
         {"everything", helper_everything, helper_everything_end},
         {"faults", helper_faults, helper_faults_end},
+        {"firmware", helper_firmware, helper_firmware_end},
+        {"full", helper_full, helper_full_end},
         {"kernel", helper_kernel, helper_kernel_end},
         {"launch", helper_launch, helper_launch_end},
         {"raw", helper_raw, helper_raw_end},
@@ -123,10 +134,28 @@ Package make_app(const fs::path &folder)
 
 int free_port()
 {
-    Socket socket;
+    // Not one that the system hands out by itself: another program may be given that before the
+    // test listens on it. Test programs that run side by side begin at places of their own, and
+    // Linux in WSL has a range of its own, because Windows sees its ports as well.
+#ifdef _WIN32
+    constexpr int kFirst = 10000;
+    const auto own = static_cast<unsigned>(_getpid()) / 4;
+#else
+    constexpr int kFirst = 21000;
+    const auto own = static_cast<unsigned>(getpid());
+#endif
+    constexpr unsigned kPorts = 11000;
+    static std::atomic<unsigned> next{0};
     std::string error;
-    check(socket.listen(0, &error), __FILE__, __LINE__, error);
-    return socket.port();
+    for (int tries = 0; tries < 200; ++tries)
+    {
+        const int port = kFirst + static_cast<int>((own * 97 + next++) % kPorts);
+        Socket socket;
+        if (socket.listen(port, &error))
+            return port;
+    }
+    check(false, __FILE__, __LINE__, "no free port: " + error);
+    return 0;
 }
 
 Stage::Stage(const std::function<void(ConsoleSettings &)> &change)

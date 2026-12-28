@@ -1,4 +1,4 @@
-// PS5 App Tester - Sockets on this computer only (127.0.0.1).
+// PS5 App Tester - Sockets, on this computer unless told otherwise.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -11,8 +11,15 @@
 namespace tester
 {
 
-// A connected or listening socket. Everything here stays on 127.0.0.1: the
-// tester never answers the network, and Windows' firewall has nothing to ask.
+// This computer as an address, 127.0.0.1. All others that begin with 127 are this computer as
+// well: that gives each of several test consoles one of its own.
+constexpr std::uint32_t kThisPc = 0x7F000001;
+std::string show_address(std::uint32_t address); // "127.0.0.1"
+// This computer as others in its network reach it, or kThisPc when it is in none.
+std::uint32_t own_address();
+
+// A connected or listening socket. Unless it is given another address, everything stays on this
+// computer: the tester does not answer the network, and Windows' firewall has nothing to ask.
 class Socket
 {
   public:
@@ -37,13 +44,13 @@ class Socket
     bool readable(int milliseconds);
 
     // port 0 takes a free one; port() tells which.
-    bool listen(int port, std::string *error);
+    bool listen(int port, std::string *error, std::uint32_t address = kThisPc);
     int port() const
     {
         return port_;
     }
     Socket accept();
-    bool connect(int port, std::string *error);
+    bool connect(int port, std::string *error, std::uint32_t address = kThisPc);
 
   private:
     static constexpr std::uintptr_t kNone = ~std::uintptr_t{0};

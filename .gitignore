@@ -1,5 +1,6 @@
 # PS5 App Tester - What stays out of the repository.
 /build/
+/dist/
 /.deps/
 *.o
 /ps5test-report/

@@ -218,6 +218,7 @@ void sleep_for(std::int64_t nanoseconds)
 void add_clock(Table *table)
 {
     table->add("clock_gettime", c_clock_gettime);
+    table->add("system call 232", c_clock_gettime);
     table->add("clock_getres", c_clock_getres);
     table->add("sceKernelClockGettime", c_clock_gettime);
     table->add("gettimeofday", c_gettimeofday);

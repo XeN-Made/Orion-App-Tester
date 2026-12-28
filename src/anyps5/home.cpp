@@ -25,6 +25,7 @@ namespace
 {
 
 constexpr const char *kInstalled = "installed.txt";
+constexpr const char *kLockFile = "in-use.lock";
 
 bool check_file(const fs::path &path, const ReleaseFile &wanted, std::string *bytes,
                 std::string *error)
@@ -117,7 +118,7 @@ fs::path usual_home()
 bool HomeLock::take(const Home &home, std::string *error)
 {
     std::error_code code;
-    const fs::path file = home.root / "in-use.lock";
+    const fs::path file = home.root / kLockFile;
     if (fs::exists(home.root, code) && !fs::exists(file, code) &&
         (!fs::is_directory(home.root, code) || !fs::is_empty(home.root, code)))
     {
@@ -149,6 +150,15 @@ bool HomeLock::take(const Home &home, std::string *error)
                           "; wait until it has finished"
                     : "cannot write in " + text_of(home.root) + ": " + explain(code);
     return false;
+}
+
+bool make_home(const Home &home, std::string *error)
+{
+    std::error_code code;
+    if (fs::exists(home.root / kLockFile, code))
+        return true;
+    HomeLock lock;
+    return lock.take(home, error);
 }
 
 HomeLock::~HomeLock()

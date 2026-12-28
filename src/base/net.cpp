@@ -1,4 +1,4 @@
-// PS5 App Tester - Sockets on this computer only (127.0.0.1).
+// PS5 App Tester - Sockets, on this computer unless told otherwise.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -57,13 +57,13 @@ Native native(std::uintptr_t handle)
     return static_cast<Native>(handle);
 }
 
-sockaddr_in loopback(int port)
+sockaddr_in place(std::uint32_t address, int port)
 {
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_port = htons(static_cast<std::uint16_t>(port));
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    return address;
+    sockaddr_in out{};
+    out.sin_family = AF_INET;
+    out.sin_port = htons(static_cast<std::uint16_t>(port));
+    out.sin_addr.s_addr = htonl(address);
+    return out;
 }
 
 Native make_socket()
@@ -77,6 +77,28 @@ Native make_socket()
 }
 
 } // namespace
+
+std::string show_address(std::uint32_t address)
+{
+    return format("%u.%u.%u.%u", address >> 24, (address >> 16) & 255, (address >> 8) & 255,
+                  address & 255);
+}
+
+std::uint32_t own_address()
+{
+    start_sockets();
+    // Nothing is sent: the system only picks the way it would go, to an address nobody has.
+    const Native probe = ::socket(AF_INET, SOCK_DGRAM, 0);
+    const sockaddr_in there = place(0xC0000201, 9);
+    sockaddr_in here{};
+    socklen_t size = sizeof(here);
+    std::uint32_t out = kThisPc;
+    if (::connect(probe, reinterpret_cast<const sockaddr *>(&there), sizeof(there)) == 0 &&
+        ::getsockname(probe, reinterpret_cast<sockaddr *>(&here), &size) == 0)
+        out = ntohl(here.sin_addr.s_addr);
+    close_native(probe);
+    return out;
+}
 
 void start_sockets()
 {
@@ -168,7 +190,7 @@ bool Socket::readable(int milliseconds)
 #endif
 }
 
-bool Socket::listen(int port, std::string *error)
+bool Socket::listen(int port, std::string *error, std::uint32_t address)
 {
     start_sockets();
     close();
@@ -182,18 +204,19 @@ bool Socket::listen(int port, std::string *error)
 #else
     ::setsockopt(made, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
 #endif
-    sockaddr_in address = loopback(port);
-    if (::bind(made, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) != 0 ||
+    sockaddr_in here = place(address, port);
+    if (::bind(made, reinterpret_cast<const sockaddr *>(&here), sizeof(here)) != 0 ||
         ::listen(made, 16) != 0)
     {
         const std::error_code code(last_code(), std::system_category());
-        *error = format("cannot listen on 127.0.0.1:%d: ", port) + explain(code);
+        *error =
+            "cannot listen on " + show_address(address) + format(":%d: ", port) + explain(code);
         close();
         return false;
     }
-    socklen_t size = sizeof(address);
-    ::getsockname(made, reinterpret_cast<sockaddr *>(&address), &size);
-    port_ = ntohs(address.sin_port);
+    socklen_t size = sizeof(here);
+    ::getsockname(made, reinterpret_cast<sockaddr *>(&here), &size);
+    port_ = ntohs(here.sin_port);
     return true;
 }
 
@@ -216,17 +239,18 @@ Socket Socket::accept()
     return peer;
 }
 
-bool Socket::connect(int port, std::string *error)
+bool Socket::connect(int port, std::string *error, std::uint32_t address)
 {
     start_sockets();
     close();
     const Native made = make_socket();
     handle_ = static_cast<std::uintptr_t>(made);
-    const sockaddr_in address = loopback(port);
-    if (::connect(made, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) != 0)
+    const sockaddr_in there = place(address, port);
+    if (::connect(made, reinterpret_cast<const sockaddr *>(&there), sizeof(there)) != 0)
     {
         const std::error_code code(last_code(), std::system_category());
-        *error = format("nothing answers on 127.0.0.1:%d: ", port) + explain(code);
+        *error =
+            "nothing answers on " + show_address(address) + format(":%d: ", port) + explain(code);
         close();
         return false;
     }

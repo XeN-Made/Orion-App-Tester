@@ -37,6 +37,8 @@ bool parse_number(std::string_view text, std::int64_t *number);
 // Every run of spaces and tabs as one space.
 std::string plain_blanks(std::string_view text);
 
+std::string base64(std::string_view bytes);
+
 std::string html_escape(std::string_view text);
 
 // One field of a tab-separated line: tabs, line ends and '%' become %XX.

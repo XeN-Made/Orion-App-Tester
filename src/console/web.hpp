@@ -27,6 +27,7 @@ struct WebRequest
 {
     std::string method;  // "GET"
     std::string address; // as it was asked for: "/games?page=1"
+    std::string body;    // what was sent along
 };
 
 // Reads one request and whatever is sent along with it. False when what comes is none.
