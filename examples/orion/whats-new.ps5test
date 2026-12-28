@@ -1,0 +1,81 @@
+# What's new, the page with the changes of a version. It opens by itself after an update, once. A
+# player who is new has the setup to show them around, and does not get the page after it.
+#
+# ORION 1.3 fails the last two: it opens the page as soon as the setup is over.
+#
+#   ps5test run <ORION's app folder> examples/orion/whats-new.ps5test
+include console.txt
+
+test Shows What's new once after an update
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "01.200.000",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false
+    }
+start
+expect file /data/orion/library.json contains "whats_new_seen": "${version}" within 30s
+wait 1s
+picture What's new is open
+# Cross starts nothing while the page is open.
+press cross
+expect no game for 3s
+press circle
+wait 700ms
+picture What's new is closed
+press cross
+expect game PPSA90001 within 20s
+wait 3s
+close game
+expect app within 30s
+wait 8s
+picture the second start
+press cross
+expect game PPSA90001 within 20s
+
+test Shows no What's new after the setup
+write /data/orion/library.json
+    {
+      "setup_done": false,
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+# The ninth step is the last: "Start using ORION".
+press r1 8 times
+wait 700ms
+picture the last step
+press cross
+wait 4s
+picture the library
+press cross
+expect game PPSA90001 within 20s
+
+test Shows no What's new after a setup that is skipped
+write /data/orion/library.json
+    {
+      "setup_done": false,
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+# "Skip setup" is the last row.
+press down 20 times
+wait 400ms
+picture the first step
+press cross
+wait 4s
+picture the library
+press cross
+expect game PPSA90001 within 20s

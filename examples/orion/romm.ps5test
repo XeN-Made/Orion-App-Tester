@@ -8,7 +8,7 @@
 #   ps5test run <ORION's app folder> examples/orion/romm.ps5test
 include retroarch.txt
 write /data/orion/keys.txt
-    romm_url = http://127.0.0.1:8099
+    romm_url = http://${address}:8099
     romm_token = test-token
 serve 8099 /api/platforms
     [{"id": 1, "slug": "gba", "fs_slug": "gba", "name": "gba", "rom_count": 2}]
@@ -105,13 +105,121 @@ expect file /data/orion/romm/games/gba/Reef.gba
 expect no file /data/orion/romm/games/gba/Dune.gba
 wait 500ms
 picture one has come
-# The note says "1 of 2 games downloaded", and Activity (L3) why.
+# A message says "1 of 2 games downloaded", and Activity (L3) why. It may come last, after "Could
+# not download Dune": each stays its 5 seconds.
 press circle
 wait 500ms
-picture the note
+picture the first message
+wait 10500ms
+picture the last message
 press l3
 wait 800ms
 picture Activity
+
+test Leaves no half game behind when it is closed on the way
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Amber.gba", "label": "Amber", "db_name": "gba.lpl"}]}
+serve 8099 /api/roms/7/content/Dune.gba after 60s the game
+start
+expect request 8099 /api/states within 30s
+wait 3s
+# Settings, RomM, Browse RomM games
+press r3
+wait 500ms
+press r1 4 times
+press right
+press down 2 times
+press cross
+wait 1s
+press r2
+wait 500ms
+press cross
+wait 300ms
+press square
+expect request 8099 /api/roms/7/content
+expect file /data/orion/romm/games/gba/Dune.gba.part
+press circle
+wait 1s
+hold circle 3s
+wait 500ms
+# It asks first, for a game is on its way. The second answer closes it all the same.
+picture it asks first
+press right, cross
+expect closed within 20s
+# It says what was not done, and nothing unfinished may stay.
+serve 8099 /api/roms/7/content/Dune.gba the game
+start
+wait 3s
+picture opened again
+wait 27s
+expect no file /data/orion/romm/games/gba/Dune.gba.part
+
+test Goes on with a download when it is not to close
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Amber.gba", "label": "Amber", "db_name": "gba.lpl"}]}
+serve 8099 /api/roms/7/content/Dune.gba after 12s the game
+start
+expect request 8099 /api/states within 30s
+wait 3s
+# Settings, RomM, Browse RomM games
+press r3
+wait 500ms
+press r1 4 times
+press right
+press down 2 times
+press cross
+wait 1s
+press r2
+wait 500ms
+press cross
+wait 300ms
+press square
+expect request 8099 /api/roms/7/content
+press circle
+wait 1s
+hold circle 3s
+wait 500ms
+# The first answer keeps it open.
+press cross
+wait 1s
+picture the library
+expect app within 1s
+expect file /data/orion/romm/games/gba/Dune.gba within 30s
+
+test Asks before it closes for a game while another is on its way
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Amber.gba", "label": "Amber", "db_name": "gba.lpl"}]}
+serve 8099 /api/roms/7/content/Dune.gba after 12s the game
+start
+expect request 8099 /api/states within 30s
+wait 3s
+# Settings, RomM, Browse RomM games
+press r3
+wait 500ms
+press r1 4 times
+press right
+press down 2 times
+press cross
+wait 1s
+press r2
+wait 500ms
+press cross
+wait 300ms
+press square
+expect request 8099 /api/roms/7/content
+press circle
+wait 1s
+# Amber starts, and ORION would close for it.
+press cross
+wait 800ms
+picture the question
+press cross
+wait 1s
+expect app within 1s
+press cross
+wait 800ms
+press right, cross
+expect game PPSA90120 within 20s
 
 test Brings each game once while the first is slow
 write /data/homebrew/PPSA90120/playlists/gba.lpl
@@ -179,7 +287,7 @@ press cross
 wait 500ms
 picture the question
 press right
-hold cross 2500ms
+hold cross 4s
 expect no file /data/orion/romm/games/gba/Dune.gba
 wait 3s
 picture Dune is on the server again
@@ -205,7 +313,7 @@ wait 500ms
 press cross
 wait 500ms
 press right
-hold cross 2500ms
+hold cross 4s
 expect no file /mnt/usb0/gba/Amber.gba
 wait 2s
 picture the focus is on Dune

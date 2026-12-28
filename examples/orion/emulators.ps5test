@@ -1,0 +1,220 @@
+# Each emulator is told its own way which game to start: by its arguments, or by a note in its own
+# folder. The emulators here are stand-ins, so what counts is what they are given.
+#
+# ORION 1.3 fails the second: it cannot leave the note where there is no folder for it yet, and
+# says "ORION could not start that game".
+#
+#   ps5test run <ORION's app folder> examples/orion/emulators.ps5test
+include console.txt
+game PPSA99203 PS5SX2
+size /mnt/usb0/PS2/Moss.iso 3GB
+game PPSA99764 Porpoise
+copy files/gamecube-disc.bin to /data/porpoise/games/Fen.iso
+size /data/porpoise/games/Fen.iso 1.4GB
+copy files/wii-disc.bin to /data/porpoise/games/Vale.iso
+size /data/porpoise/games/Vale.iso 4.4GB
+game PPSA99008 ProsperoEden
+size /data/prosperoeden/roms/Dune [0100D00E12340000][v0].nsp 2GB
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Sony - PlayStation 2"
+    }
+
+test Starts a PS2 game
+# PS5SX2 makes its folders when it is first opened, and finds the game in a note in one of them.
+write /data/PCSX2/logs/emulog.txt It has been opened before
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture the PS2 game
+press cross
+expect game PPSA99203 within 20s
+expect file /data/PCSX2/logs/disc-launch.txt contains /mnt/usb0/PS2/Moss.iso
+# The note is for this start only, and stays until the game is closed.
+wait 4s
+expect file /data/PCSX2/logs/disc-launch.txt contains /mnt/usb0/PS2/Moss.iso
+close game
+expect no file /data/PCSX2/logs/disc-launch.txt within 20s
+expect file /data/PCSX2/logs/emulog.txt
+
+test Starts a PS2 game before PS5SX2 was ever opened
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+press cross
+expect game PPSA99203 within 20s
+expect file /data/PCSX2/logs/disc-launch.txt contains /mnt/usb0/PS2/Moss.iso
+
+test Starts a GameCube game
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Nintendo - GameCube"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture the GameCube game
+press cross
+expect game PPSA99764 with /data/porpoise/games/Fen.iso within 20s
+
+test Starts a Wii game
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Nintendo - Wii"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture the Wii game
+press cross
+expect game PPSA99764 with /data/porpoise/games/Vale.iso within 20s
+
+test Starts a Switch game
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Nintendo - Switch"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture the Switch game
+press cross
+expect game PPSA99008 with /data/prosperoeden/roms/Dune [0100D00E12340000][v0].nsp within 20s
+
+test Starts a PS3 game
+# PS5SX3 is told by a note as well: the game's folder, its serial, its name and where it is.
+game PPSA99303 PS5SX3
+write /data/homebrew/PPSA99303/rpcs3/logs/RPCS3.log It has been opened before
+copy files/ps3-param.sfo to /data/PS3ISO/Stone Moss/PS3_GAME/PARAM.SFO
+define tab sys:Sony - PlayStation 3
+include on-tab.txt
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture the PS3 game
+press cross
+expect game PPSA99303 within 20s
+expect file /data/homebrew/PPSA99303/rpcs3/logs/disc-launch.txt contains Stone Moss
+expect file /data/homebrew/PPSA99303/rpcs3/logs/disc-launch.txt contains BLUS90001
+expect file /data/homebrew/PPSA99303/rpcs3/logs/disc-launch.txt contains /data/PS3ISO
+wait 4s
+close game
+expect no file /data/homebrew/PPSA99303/rpcs3/logs/disc-launch.txt within 20s
+
+test Opens PS5SX3 for a game it cannot be told of
+# It takes no game from a folder that is not one of its own: there the player chooses it.
+game PPSA99303 PS5SX3
+write /data/homebrew/PPSA99303/rpcs3/logs/RPCS3.log It has been opened before
+copy files/ps3-param.sfo to /mnt/usb0/My discs/Stone Moss/PS3_GAME/PARAM.SFO
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Sony - PlayStation 3",
+      "rom_folders": [{"path": "/mnt/usb0/My discs", "system": "", "emulator": "ps5sx3"}]
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+press cross
+wait 600ms
+picture what ORION says
+expect game PPSA99303 within 20s
+expect no file /data/homebrew/PPSA99303/rpcs3/logs/disc-launch.txt
+
+test Starts a Switch 2 game in Mariachii
+# It reads the game's path from a note, which it leaves there: the next start has to be told anew.
+game PPSA99021 Mariachii
+size /data/mariachii/roms/Fen.nup 9GB
+define tab sys:Nintendo - Switch 2
+include on-tab.txt
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture the Switch 2 game
+press cross
+expect game PPSA99021 within 20s
+expect file /data/mariachii/launch.txt is /data/mariachii/roms/Fen.nup
+wait 4s
+expect file /data/mariachii/launch.txt
+close game
+expect no file /data/mariachii/launch.txt within 20s
+
+test Starts an unpacked Switch 2 game in Mariachii
+game PPSA99021 Mariachii
+write /mnt/usb0/mariachii/roms/Fen/exefs/main stand-in
+define tab sys:Nintendo - Switch 2
+include on-tab.txt
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+press cross
+expect game PPSA99021 within 20s
+expect file /data/mariachii/launch.txt is /mnt/usb0/mariachii/roms/Fen
+
+test Starts a Switch 2 game in EglantinePS5
+game PPSA98515 EglantinePS5
+size /data/eglantineps5/roms/Fen.nup 9GB
+define tab sys:Nintendo - Switch 2
+include on-tab.txt
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+press cross
+expect game PPSA98515 with /data/eglantineps5/roms/Fen.nup within 20s
+
+test Finds an emulator that the player gave another name
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "title_names": {"PPSA99203": "My old discs"}
+    }
+start
+expect file /data/orion/scan.txt contains titles=9
+wait 1s
+picture the emulator with its other name
+# Settings, Emulators, Scan for emulators. The three on the console and their four games: one in
+# PS5SX2, two in Porpoise and one in ProsperoEden.
+press r3
+wait 500ms
+press r1 3 times
+press right, cross
+expect log emulators scanned again: 3 apps, 4 games

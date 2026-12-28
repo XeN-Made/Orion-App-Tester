@@ -1,0 +1,91 @@
+# Covers in the shapes that real ones have, in the Cases view: a system's games did not all come in
+# the same box (a Famicom box is wide where an NES box is tall). Each cover has six frames round its
+# edge, each two hundredths of its size further in: where frames are missing, that much of the cover
+# is cut off. For the eye: the test passes whatever the pictures show.
+#
+#   ps5test run <ORION's app folder> examples/orion/shapes.ps5test
+include retroarch.txt
+copy files/shapes to /data/orion/art
+write /data/homebrew/PPSA90120/content/3do/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/amiga/Dune.adf stand-in
+write /data/homebrew/PPSA90120/content/fds/Dune.fds stand-in
+write /data/homebrew/PPSA90120/content/gb/Dune.gb stand-in
+write /data/homebrew/PPSA90120/content/n64/Dune.z64 stand-in
+write /data/homebrew/PPSA90120/content/nes/Dune.nes stand-in
+write /data/homebrew/PPSA90120/content/nes/Ember.nes stand-in
+write /data/homebrew/PPSA90120/content/ngpc/Dune.ngc stand-in
+write /data/homebrew/PPSA90120/content/pcfx/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/snes/Dune.sfc stand-in
+write /data/homebrew/PPSA90120/content/saturn/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/virtualboy/Dune.vb stand-in
+write /data/homebrew/PPSA90120/content/wonderswan/Dune.ws stand-in
+write /mnt/usb0/roms/dsk/Dune.dsk stand-in
+write /data/homebrew/PPSA90120/playlists/Amstrad - CPC.lpl
+    {"items": [{"path": "/mnt/usb0/roms/dsk/Dune.dsk", "label": "Dune", "db_name": "Amstrad - CPC.lpl"}]}
+write /mnt/usb0/roms/tap/Dune.tap stand-in
+write /data/homebrew/PPSA90120/playlists/Sinclair - ZX Spectrum.lpl
+    {"items": [{"path": "/mnt/usb0/roms/tap/Dune.tap", "label": "Dune", "db_name": "Sinclair - ZX Spectrum.lpl"}]}
+write /data/homebrew/PPSA90120/cores/two_libretro.so stand-in
+write /data/homebrew/PPSA90120/cores/two_libretro.info
+    display_name = "Two systems (stand-in)"
+    supported_extensions = "dsk|tap"
+    database = "Amstrad - CPC|Sinclair - ZX Spectrum"
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "view": "cases",
+      "last_tab": "sys:The 3DO Company - 3DO"
+    }
+
+test Shows covers of other shapes whole
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture 3DO
+press r2
+wait 1s
+picture Amiga
+press r2
+wait 1s
+picture CPC
+press r2
+wait 1s
+picture FDS
+press r2
+wait 1s
+picture GBC
+press r2
+wait 1s
+picture N64
+press r2
+wait 1s
+picture NES
+press right
+wait 1s
+picture NES, the other one
+press r2
+wait 1s
+picture NGPC
+press r2
+wait 1s
+picture PC-FX
+press r2
+wait 1s
+picture SNES
+press r2
+wait 1s
+picture Saturn
+press r2
+wait 1s
+picture Virtual Boy
+press r2
+wait 1s
+picture WonderSwan
+press r2
+wait 1s
+picture ZX Spectrum

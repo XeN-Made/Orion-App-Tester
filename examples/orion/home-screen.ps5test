@@ -1,0 +1,74 @@
+# What the console itself has of a game, and ORION cannot read: its home-screen picture, its
+# background and its music. A helper program copies them. No FTP server runs on this console, as on
+# most of them.
+#
+#   ps5test run <ORION's app folder> examples/orion/home-screen.ps5test
+include console.txt
+# Stone Garden is a disc image. ShadowMountPlus has a small picture of it, the console a large one.
+game PPSA91001 Stone Garden
+remove /data/homebrew/PPSA91001
+copy files/game.bin to /mnt/usb0/homebrew/PPSA91001-app0.ffpkg
+copy files/cover.png to /data/shadowmount/icon-cache/PPSA91001-128-1.png
+
+test Shows the console's large picture of a disc image
+start
+expect file /data/orion/icons/PPSA91001.png within 30s
+wait 2s
+press right 2 times
+wait 500ms
+picture Stone Garden
+
+test Downloads the large picture when it is asked to
+start
+expect file /data/orion/system-apps/index.txt contains PPSA91001 within 30s
+wait 3s
+remove /data/orion/icons/PPSA91001.png
+press right 2 times
+wait 500ms
+# Options, and up from the first row: Remove..., Move within this tab, Select several...,
+# Move to a new tab..., Download HD picture
+press options
+wait 700ms
+press up 5 times
+wait 300ms
+picture the row in the menu
+press cross
+expect file /data/orion/icons/PPSA91001.png
+wait 500ms
+picture what it says
+
+test Shows the background the console has
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "game_backgrounds": true
+    }
+copy files/background.png to /user/appmeta/PPSA91001/pic0.png
+start
+expect file /data/orion/backdrops/PPSA91001.png within 30s
+wait 1s
+press right 2 times
+wait 3s
+picture Stone Garden's background
+
+test Has the music the console has
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": true
+    }
+copy ${app}/sce_sys/snd0.at9 to /user/appmeta/PPSA91001/snd0.at9
+start
+expect file /data/orion/sounds/PPSA91001.at9 within 30s
+press right 2 times
+wait 3s
+picture Stone Garden with its music

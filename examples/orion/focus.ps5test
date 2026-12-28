@@ -1,6 +1,10 @@
-# The focus stays on its game when ORION looks for the emulators' games again and other games are
-# gone by then. ORION 1.3 fails the first test and the last, later versions pass. It passes the
-# second, although it looks past the end of its list there.
+# The focus stays on its game when other games leave the list. When its own leaves, it goes to the
+# next one, and after the last game to the one before it. The last two tests say when it begins at
+# the first title instead.
+#
+# ORION 1.3 passes those two, and two more by chance. In "... on the last game of a list that gets
+# shorter" it looks past the end of its list, and in "... when its own is gone after a scan" the
+# next game is where the one before was. It fails the others.
 #
 #   ps5test run <ORION's app folder> examples/orion/focus.ps5test
 include retroarch.txt
@@ -69,7 +73,7 @@ write /data/orion/play-log.txt
 write /data/orion/library.json
     {
       "setup_done": true,
-      "whats_new_seen": "01.300.000",
+      "whats_new_seen": "${version}",
       "auto_art": false,
       "check_updates": false,
       "auto_update": false,
@@ -99,3 +103,204 @@ picture the focus is still on Kiln in the row
 press cross
 expect game PPSA90120 within 20s
 expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Kiln.gba
+
+test Moves the focus to the next game when its own is deleted
+start
+expect file /data/orion/scan.txt contains titles=8
+press right 2 times
+# Options, Remove... (the last row), Delete the game file...
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 500ms
+press right
+hold cross 4s
+expect no file /mnt/usb0/gba/Kiln.gba
+wait 2s
+picture the focus is on Moss
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Moss.gba
+
+test Moves the focus to the game before when the last one is deleted
+start
+expect file /data/orion/scan.txt contains titles=8
+press right 4 times
+# Options, Remove... (the last row), Delete the game file...
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 500ms
+press right
+hold cross 4s
+expect no file /mnt/usb0/gba/Reef.gba
+wait 2s
+picture the focus is on Moss
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Moss.gba
+
+test Moves the focus past every ticked game that is deleted
+start
+expect file /data/orion/scan.txt contains titles=8
+# Fen: Options, Select several... (the third from the end), and Kiln as well
+press right
+press options
+wait 500ms
+press up 3 times
+press cross
+wait 500ms
+press right, cross
+# Options, Delete... (the sixth row)
+press options
+wait 500ms
+press down 5 times
+press cross
+wait 500ms
+picture the question
+press right
+hold cross 4s
+expect no file /mnt/usb0/gba/Fen.gba
+expect no file /mnt/usb0/gba/Kiln.gba
+wait 2s
+picture the focus is on Moss
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Moss.gba
+
+test Moves the focus along Continue playing when its game is deleted
+# Moss was played last, Kiln before it and Fen before that. The names are ORION's own for them.
+write /data/orion/play-log.txt
+    1797990000 1797993600 rom-9d8a47621527
+    1798000000 1798003600 rom-25243d49b5bc
+    1798010000 1798013600 rom-52c01de076ac
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "all"
+    }
+start
+expect file /data/orion/scan.txt contains titles=8
+wait 1s
+press up, right
+wait 500ms
+picture the focus is on Kiln in the row
+# Options, Remove... (the last row), Delete the game file...
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 500ms
+press right
+hold cross 4s
+expect no file /mnt/usb0/gba/Kiln.gba
+wait 2s
+picture the focus is on Fen in the row
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Fen.gba
+
+test Moves the focus to the next game when its own is hidden
+start
+expect file /data/orion/scan.txt contains titles=8
+press right 2 times
+# Options, Hide this title (the sixth row)
+press options
+wait 500ms
+press down 5 times
+press cross
+wait 1s
+picture the focus is on Moss
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Moss.gba
+
+test Moves the focus to the next favourite when a star is taken off
+write /data/orion/favourites.json
+    {"favourites": ["rom-ed814d18eaf4", "rom-9d8a47621527", "rom-25243d49b5bc",
+     "rom-52c01de076ac", "rom-d61422067f9c"]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "favourites"
+    }
+start
+expect file /data/orion/scan.txt contains titles=8
+wait 1s
+press right 2 times
+wait 500ms
+picture five favourites
+press square
+wait 1s
+picture the focus is on Moss
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Moss.gba
+
+test Moves the focus to the next game when its own is gone after a scan
+start
+expect file /data/orion/scan.txt contains titles=8
+press right 2 times
+wait 500ms
+remove /mnt/usb0/gba/Kiln.gba
+press r3
+wait 500ms
+press r1 3 times
+press right, cross
+expect log emulators scanned again: 1 apps, 4 games
+wait 1s
+press circle 2 times
+wait 1s
+picture the focus is on Moss
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Moss.gba
+
+test Begins at the first title on another tab
+start
+expect file /data/orion/scan.txt contains titles=8
+press right 2 times
+# From the Game Boy Advance's tab to All
+press l1 5 times
+wait 1s
+picture the focus is on Blue Harbor
+press cross
+expect game PPSA90001 within 20s
+
+test Begins at the first title that a search finds
+start
+expect file /data/orion/scan.txt contains titles=8
+# Moss. A search for "n" finds Dune, Fen and Kiln: three down to the row of letters it is in, and
+# the sixth of them.
+press right 3 times
+press triangle
+wait 700ms
+press down 3 times
+press right 5 times
+press cross
+wait 500ms
+press options
+wait 1s
+picture the focus is on Dune
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Dune.gba

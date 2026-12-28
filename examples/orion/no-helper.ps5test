@@ -1,0 +1,77 @@
+# The ELF loader takes ORION's launch helper, and nothing comes of it: as on a console whose
+# firmware the helper does not know. Nothing starts without it, so ORION closes for a start only
+# once the helper has shown itself. Otherwise it stays open and says why.
+#
+#   ps5test run <ORION's app folder> examples/orion/no-helper.ps5test
+include console.txt
+# This port takes every program and runs none.
+loader off
+listen 9021
+
+test Stays open when the launch helper never runs
+start
+expect file /data/orion/scan.txt within 30s
+wait 1s
+press right
+press cross
+wait 6s
+picture it still tries to start Ember Valley
+expect file /data/orion/launch.txt contains no sign of the helper: ORION stays open within 30s
+wait 600ms
+picture it says why nothing started
+expect no game
+expect app
+# A helper that comes too late finds nothing to do.
+expect no file /data/orion/launch-request.txt
+# The controller answers again, with the same game in focus.
+wait 8s
+press options
+wait 700ms
+picture the menu of Ember Valley
+
+test Does nothing in the library while a start hides it
+start
+expect file /data/orion/scan.txt within 30s
+wait 1s
+press cross
+wait 1500ms
+press options, right, triangle
+wait 1s
+press circle
+expect file /data/orion/launch.txt contains no sign of the helper: ORION stays open within 30s
+wait 2s
+picture nothing is open and Blue Harbor has the focus
+expect no game
+expect app
+
+test Closes for a launch helper that comes late
+start
+expect file /data/orion/scan.txt within 30s
+wait 1s
+press cross
+expect file /data/orion/launch-request.txt contains PPSA90001
+wait 6s
+picture the screen is dark until the helper is there
+expect app
+# This is how the helper shows that it has read what it is to do.
+remove /data/orion/launch-request.txt
+expect closed within 5s
+
+test Removes nothing without the launch helper
+start
+expect file /data/orion/scan.txt within 30s
+wait 1s
+# Options, Remove... (the last row), Remove from home screen...
+press options
+wait 500ms
+press up, cross
+wait 500ms
+picture what can be removed
+press cross
+wait 700ms
+picture the question
+press right, cross
+wait 11s
+picture it says why nothing was removed
+expect app
+expect no file /data/orion/launch-request.txt

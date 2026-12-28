@@ -1,0 +1,162 @@
+# The covers and discs ORION asks its art server for. The server is played by the test: it has the
+# front, the back and the spine of Blue Harbor's case and a picture of its disc, and nothing for
+# Ember Valley. Whatever it cannot say today is asked again at the next start.
+#
+#   ps5test run <ORION's app folder> examples/orion/art-server.ps5test
+include console.txt
+write /data/orion/art-server.txt http://${address}:9100
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=back&sure=1 from files/case-back.png
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=side&sure=1 from files/case-spine.png
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=front&sure=1 from files/case-front.png
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=media&sure=1 from files/disc.png
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": true,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "games",
+      "view": "cases"
+    }
+
+test Puts a case together from the art server's pictures
+start
+expect file /data/orion/art/full/Console/PPSA90001.png within 30s
+wait 3s
+picture the front
+press down
+wait 1500ms
+picture the back
+press circle
+wait 1s
+# What the server does not have is not asked for again.
+expect file /data/orion/art/tried-full.txt contains PPSA90002 within 20s
+close app
+start
+wait 8s
+picture still there
+expect request 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=back&sure=1 once
+expect request 9100 /v1/cover?system=ps5&name=Ember%20Valley&kind=back&sure=1 once
+
+test Shows the game's own disc in its opened case
+start
+# It is asked for once the focus has rested on the game for a second.
+expect file /data/orion/art/disc/Console/PPSA90001.png within 30s
+wait 1s
+include open-case.txt
+picture the disc of Blue Harbor
+press circle
+wait 1s
+press right
+expect file /data/orion/art/tried-disc.txt contains PPSA90002 within 20s
+include open-case.txt
+picture a disc without a picture of its own
+press circle
+wait 1s
+close app
+start
+wait 6s
+include open-case.txt
+picture still its own disc
+expect request 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=media&sure=1 once
+
+# Box art goes to the USB drive, which is not plugged in: what came now could not be kept.
+test Asks for no box art while its drive is not plugged in
+unplug /mnt/usb0
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": true,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "games",
+      "view": "cases",
+      "art_dir": "/mnt/usb0/ORION/art"
+    }
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 12s
+picture no covers yet
+expect no request 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=back&sure=1
+expect no file /mnt/usb0/ORION
+close app
+drive /mnt/usb0 64GB free 20GB
+start
+expect file /mnt/usb0/ORION/art/full/Console/PPSA90001.png within 40s
+wait 3s
+picture the cover from the server
+
+test Asks the art server again after it was busy
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=back&sure=1 error 503
+start
+expect request 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=back&sure=1 within 30s
+wait 3s
+close app
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=back&sure=1 from files/case-back.png
+start
+expect file /data/orion/art/full/Console/PPSA90001.png within 30s
+
+test Asks the art server again when a source of its own did not answer
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=back&sure=1 error 424
+start
+expect request 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=back&sure=1 within 30s
+wait 3s
+close app
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=back&sure=1 from files/case-back.png
+start
+expect file /data/orion/art/full/Console/PPSA90001.png within 30s
+
+test Asks an art server again that knew no discs yet
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=media&sure=1 error 400
+start
+expect request 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=media&sure=1 within 30s
+wait 3s
+expect no file /data/orion/art/tried-disc.txt contains PPSA90001
+close app
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=media&sure=1 from files/disc.png
+start
+expect file /data/orion/art/disc/Console/PPSA90001.png within 30s
+
+test Asks for an arcade game by its name in the playlist
+# An arcade game's file has a short name of a few letters. Its cover is there already, so nothing
+# but the art server is asked.
+game PPSA90120 RetroArch
+write /mnt/usb0/arcade/sunrun.zip stand-in
+write /data/homebrew/PPSA90120/playlists/FBNeo - Arcade Games.lpl
+    {"items": [{"path": "/mnt/usb0/arcade/sunrun.zip", "label": "Sun Runner", "db_name": "FBNeo - Arcade Games.lpl"}]}
+write /data/homebrew/PPSA90120/cores/arcade_libretro.so stand-in
+write /data/homebrew/PPSA90120/cores/arcade_libretro.info
+    display_name = "Arcade (stand-in)"
+    supported_extensions = "zip"
+    database = "FBNeo - Arcade Games"
+copy files/case-front.png to /data/orion/art/FBNeo - Arcade Games/sunrun.png
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": true,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "sys:FBNeo - Arcade Games",
+      "view": "cases"
+    }
+serve 9100 /v1/cover?system=FBNeo%20-%20Arcade%20Games&name=Sun%20Runner&kind=media&sure=1 from files/disc.png
+start
+expect request 9100 /v1/cover?system=FBNeo%20-%20Arcade%20Games&name=sunrun.zip&kind=media&sure=1 within 30s
+expect request 9100 /v1/cover?system=FBNeo%20-%20Arcade%20Games&name=Sun%20Runner&kind=media&sure=1 within 10s
+expect file /data/orion/art/disc/FBNeo - Arcade Games/sunrun.png within 10s
+
+# A picture of a disc is as wide as it is high. A game's page in a store is not one.
+test Takes no picture for a disc that is not one
+serve 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=media&sure=1 from files/case-front.png
+start
+expect request 9100 /v1/cover?system=ps5&name=Blue%20Harbor&kind=media&sure=1 within 30s
+wait 3s
+expect no file /data/orion/art/disc/Console/PPSA90001.png
+include open-case.txt
+picture a drawn disc

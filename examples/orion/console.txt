@@ -1,15 +1,23 @@
 # The console the ORION tests start with: ORION is set up and shows 1080p, and there are two
 # games and a USB drive. Nothing here asks the internet for anything.
+#
+# With --define pace=quick ORION does right after its start what it usually does some seconds
+# later (it reads that from its file for tests), and the tests take less time.
+define pace usual
 copy settings-1080p.bin to /download0/hui/settings.bin
 write /data/orion/library.json
     {
       "setup_done": true,
-      "whats_new_seen": "01.300.000",
+      "whats_new_seen": "${version}",
       "auto_art": false,
       "check_updates": false,
       "auto_update": false,
       "title_music": false
     }
+# The address is for several tests at once, each on a console with an address of its own.
+write /data/orion/test-mode.txt
+    address ${address}
+    ${pace}
 game PPSA90001 Blue Harbor
 game PPSA90002 Ember Valley
 drive /mnt/usb0 64GB free 20GB

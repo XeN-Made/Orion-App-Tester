@@ -1,5 +1,6 @@
 # A game's case, turned round in the Cases view and opened from its menu. ORION 1.3 fails the first
-# test, later versions pass: another game's case is in front there. The second is for the eye.
+# and the third test, later versions pass: another game's case is in front there. The others are for
+# the eye.
 #
 #   ps5test run <ORION's app folder> examples/orion/cases.ps5test
 include retroarch.txt
@@ -19,7 +20,7 @@ write /data/homebrew/PPSA90120/playlists/gba.lpl
 write /data/orion/library.json
     {
       "setup_done": true,
-      "whats_new_seen": "01.300.000",
+      "whats_new_seen": "${version}",
       "auto_art": false,
       "check_updates": false,
       "auto_update": false,
@@ -75,3 +76,96 @@ press circle
 wait 2s
 picture the library again
 expect no game for 1s
+
+test Shows the next case when the one that is turned round is deleted
+start
+expect file /data/orion/scan.txt contains titles=8
+wait 1s
+press right 2 times
+wait 1s
+press down
+wait 1s
+# Options, Remove... (the last row), Delete the game file...
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 500ms
+press right
+hold cross 4s
+expect no file /mnt/usb0/gba/Kiln.gba
+wait 2s
+picture Moss from the front
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Moss.gba
+
+test Prints a game's own background on its disc
+# For the eye: with no picture of the disc itself, the one the home screen shows behind the game is
+# printed on it, never the cover.
+copy files/background.png to /data/homebrew/PPSA90001/sce_sys/pic0.png
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "games",
+      "view": "cases"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+include open-case.txt
+wait 1s
+picture the printed disc
+
+test Has the menu beside a box that lies on its side
+# For the eye: the box of an N64 or SNES game is wider than the usual case, and its menu opens past
+# its right edge all the same, also in the full screen view.
+copy files/shapes/Sinclair - ZX Spectrum/Dune.png to /data/orion/art/Nintendo - Nintendo 64/Dune.png
+copy files/shapes/Sinclair - ZX Spectrum/Dune.png to /data/orion/art/Nintendo - Super Nintendo Entertainment System/Dune.png
+write /data/homebrew/PPSA90120/content/n64/Dune.z64 stand-in
+write /data/homebrew/PPSA90120/content/snes/Dune.sfc stand-in
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "sys:Nintendo - Nintendo 64",
+      "view": "cases",
+      "full_screen_layout": "view"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+press options
+wait 700ms
+picture beside an N64 box
+press circle
+wait 500ms
+press r2
+wait 1500ms
+press options
+wait 700ms
+picture beside a SNES box
+press circle
+wait 500ms
+press touchpad
+wait 1500ms
+press options
+wait 700ms
+picture beside a SNES box in full screen
+press circle
+wait 500ms
+press l2
+wait 1500ms
+press options
+wait 700ms
+picture beside an N64 box in full screen

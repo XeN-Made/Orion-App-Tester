@@ -1,0 +1,462 @@
+# What the player made themself and no other press brings back: ORION asks before it takes it away.
+# The answer that has the focus changes nothing, and neither does Circle, so that one press too many
+# costs nothing. And where a row goes away once it was pressed, the cursor goes to one that is safe.
+#
+# ORION 1.3 fails these: it asks nothing.
+#
+#   ps5test run <ORION's app folder> examples/orion/questions.ps5test
+include console.txt
+
+test Asks before it restores its own look
+write /data/orion/theme.json {"base": "orion", "corners": 4}
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Settings, Appearance, Restore the ORION look (the last row)
+press r3
+wait 500ms
+press r1 7 times
+press right
+wait 300ms
+press down 60 times
+wait 300ms
+press cross
+wait 700ms
+picture the question
+# Cancel has the focus.
+press cross
+wait 700ms
+press cross
+wait 700ms
+press circle
+wait 1s
+picture nothing has changed
+expect file /data/orion/theme.json contains "corners": 4
+press cross
+wait 700ms
+press right, cross
+expect file /data/orion/theme.json contains "corners": 22,
+wait 1s
+picture the ORION look
+# There is nothing left to lose, so it does not ask now.
+press cross
+wait 700ms
+picture no question
+
+test Asks before it takes the player's background away with its own look
+copy files/background.png to /data/orion/background.png
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+press r3
+wait 500ms
+press r1 7 times
+press right
+wait 300ms
+press down 60 times
+wait 300ms
+press cross
+wait 700ms
+picture the question
+press cross
+wait 1s
+expect file /data/orion/background.png
+press cross
+wait 700ms
+press right, cross
+expect no file /data/orion/background.png
+wait 1s
+picture the sky is back
+
+test Asks before it deletes a tab
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "tabs": [
+        {"id": "attic", "name": "Attic"},
+        {"id": "boats", "name": "Boats"},
+        {"id": "cellar", "name": "Cellar"}
+      ],
+      "placements": {"PPSA90001": "boats"}
+    }
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Settings, Tabs, Boats (the last row but one)
+press r3
+wait 500ms
+press r1
+press right
+wait 300ms
+press down 40 times
+press up
+wait 300ms
+picture the tabs
+press cross
+wait 500ms
+# Delete tab is the last row.
+press down 40 times
+wait 300ms
+press cross
+wait 700ms
+picture the question
+press cross
+wait 700ms
+press cross
+wait 700ms
+press circle
+wait 1s
+picture still the tab's page
+expect file /data/orion/library.json contains boats
+press cross
+wait 700ms
+press right, cross
+expect no file /data/orion/library.json contains boats
+wait 1s
+# The cursor is on Cellar, which has the place of Boats now.
+picture Boats is gone
+press cross
+wait 500ms
+press down 40 times
+wait 300ms
+press cross
+wait 700ms
+press right, cross
+expect no file /data/orion/library.json contains cellar
+expect file /data/orion/library.json contains attic
+wait 1s
+picture Attic is left
+
+test Asks before it deletes a label
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "labels": [
+        {"id": "l1", "text": "GOLD", "fill": "#ffcc33", "ink": "#101820", "custom": true},
+        {"id": "l2", "text": "RARE", "fill": "#ff6688", "ink": "#101820", "custom": true},
+        {"id": "l3", "text": "SOON", "fill": "#66ccff", "ink": "#101820", "custom": true}
+      ],
+      "title_labels": {"PPSA90001": "l2"}
+    }
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+picture the label on its cover
+# Settings, Labels, RARE (the last row but one)
+press r3
+wait 500ms
+press r1 2 times
+press right
+wait 300ms
+press down 40 times
+press up
+wait 300ms
+picture the labels
+press cross
+wait 500ms
+# Delete label is the last row.
+press down 40 times
+wait 300ms
+press cross
+wait 700ms
+picture the question
+press cross
+wait 700ms
+press cross
+wait 700ms
+press circle
+wait 1s
+expect file /data/orion/library.json contains RARE
+press cross
+wait 700ms
+press right, cross
+expect no file /data/orion/library.json contains RARE
+expect no file /data/orion/library.json contains "PPSA90001": "l2"
+wait 1s
+# The cursor is on SOON.
+picture RARE is gone
+press cross
+wait 500ms
+press down 40 times
+wait 300ms
+press cross
+wait 700ms
+press right, cross
+expect no file /data/orion/library.json contains SOON
+expect file /data/orion/library.json contains GOLD
+
+test Asks before it leaves a game folder out
+game PPSA90120 RetroArch
+copy retroarch/cores to /data/homebrew/PPSA90120/cores
+copy files/game.bin to /mnt/usb0/roms/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/more/gba/Reef.gba
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "rom_folders": [
+        {"path": "/mnt/usb0/roms", "system": "", "emulator": ""},
+        {"path": "/mnt/usb0/more", "system": "", "emulator": ""}
+      ]
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+# Settings, Emulators, RetroArch
+press r3
+wait 500ms
+press r1 3 times
+press right, down, cross
+wait 500ms
+picture its game folders
+# The first of the two, and Remove this folder (the last row)
+press down, cross
+wait 500ms
+press down 10 times
+wait 300ms
+press cross
+wait 700ms
+picture the question
+press cross
+wait 700ms
+press cross
+wait 700ms
+press circle
+wait 1s
+expect file /data/orion/library.json contains /mnt/usb0/roms
+press cross
+wait 700ms
+press right, cross
+expect no file /data/orion/library.json contains /mnt/usb0/roms
+wait 1s
+# The cursor is on the second, which has the place of the first now.
+picture the first is gone
+press cross
+wait 500ms
+press down 10 times
+wait 300ms
+press cross
+wait 700ms
+press right, cross
+expect file /data/orion/library.json contains "rom_folders": []
+wait 1s
+picture both are gone
+expect file /mnt/usb0/roms/gba/Dune.gba
+expect file /mnt/usb0/more/gba/Reef.gba
+
+test Asks before it removes a network drive
+# Nothing answers at this address.
+write /data/orion/shares.json
+    {"shares": [
+      {"id": "s1", "server": "${address}:9", "share": "games", "folder": "", "user": "", "domain": ""},
+      {"id": "s2", "server": "${address}:9", "share": "films", "folder": "", "user": "", "domain": ""},
+      {"id": "s3", "server": "${address}:9", "share": "music", "folder": "", "user": "", "domain": ""}
+    ]}
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Settings, Network drives. Below the drives are three rows about this console's own.
+press r3
+wait 500ms
+press r1 5 times
+press right
+wait 300ms
+press down 40 times
+press up 4 times
+wait 300ms
+picture the drives
+press cross
+wait 500ms
+# Remove this drive is the last row.
+press down 40 times
+wait 300ms
+press cross
+wait 700ms
+picture the question
+press cross
+wait 700ms
+press cross
+wait 700ms
+press circle
+wait 1s
+expect file /data/orion/shares.json contains films
+press cross
+wait 700ms
+press right, cross
+expect no file /data/orion/shares.json contains films
+wait 1s
+# The cursor is on the third, which has the place of the second now.
+picture the second is gone
+press cross
+wait 500ms
+press down 40 times
+wait 300ms
+press cross
+wait 700ms
+press right, cross
+expect no file /data/orion/shares.json contains music
+expect file /data/orion/shares.json contains games
+
+test Stays on Case backs and spines when it is switched
+game PPSA90120 RetroArch
+copy retroarch/cores to /data/homebrew/PPSA90120/cores
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+# Settings, Box art, Case backs and spines (the third row). The row below it comes and goes with it.
+press r3
+wait 500ms
+press r1 6 times
+press right, down, down
+wait 500ms
+picture the switch
+press cross
+expect file /data/orion/library.json contains "case_backs": false
+wait 500ms
+picture switched off
+press cross
+expect file /data/orion/library.json contains "case_backs": true
+wait 500ms
+picture switched on again
+expect file /data/orion/library.json contains "auto_art": false
+
+test Stays with the label when it is ORION's own again
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "labels": [{"id": "ps5", "text": "MINE", "fill": "", "ink": "", "custom": false}]
+    }
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Settings, Labels, PS5 games (below New label), Back to ORION's (the last row)
+press r3
+wait 500ms
+press r1 2 times
+press right, down, cross
+wait 500ms
+press down 40 times
+wait 300ms
+picture Back to ORION's
+press cross
+expect no file /data/orion/library.json contains MINE
+wait 500ms
+picture ORION's own
+# One press more is for its text.
+press cross
+wait 700ms
+picture the keyboard
+press circle
+wait 1s
+expect file /data/orion/library.json contains "labels": []
+
+test Brings a look back that the player had made of a theme
+write /data/orion/theme.json {"base": "orion", "corners": 4}
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Settings, Appearance, Theme for every tab (the second row)
+press r3
+wait 500ms
+press r1 7 times
+press right, down
+wait 300ms
+press right
+expect no file /data/orion/theme.json contains "base": "orion"
+wait 1s
+picture the next theme
+press left
+expect file /data/orion/theme.json contains "base": "orion"
+wait 1s
+picture and back
+expect file /data/orion/theme.json contains "corners": 4
+
+test Keeps a label that is switched off and on again in the setup
+write /data/orion/library.json
+    {
+      "setup_done": false,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "labels": [{"id": "l1", "text": "BOATS", "fill": "#3366cc", "ink": "#ffffff", "custom": true}],
+      "title_labels": {"PPSA90001": "l1"}
+    }
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# The fourth step. Below the player's own label are New label and Continue.
+press r1 3 times
+wait 500ms
+press down 40 times
+press up 2 times
+wait 300ms
+picture the label is on
+press cross
+wait 500ms
+picture the label is off
+press cross
+wait 500ms
+picture the label is on again
+press r1
+wait 1s
+# A label more, so that ORION writes them all down.
+press l1
+wait 500ms
+press up 40 times
+press cross
+expect file /data/orion/library.json contains CO-OP
+expect file /data/orion/library.json contains "text": "BOATS", "fill": "#3366cc"
+expect file /data/orion/library.json contains "PPSA90001": "l1"
+
+test Takes a label away once the setup goes on
+write /data/orion/library.json
+    {
+      "setup_done": false,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "labels": [{"id": "l1", "text": "BOATS", "fill": "#3366cc", "ink": "#ffffff", "custom": true}],
+      "title_labels": {"PPSA90001": "l1"}
+    }
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+press r1 3 times
+wait 500ms
+press down 40 times
+press up 2 times
+press cross
+wait 500ms
+picture the label is off
+press r1
+expect no file /data/orion/library.json contains BOATS
+wait 500ms
+press l1
+wait 500ms
+picture no label of the player's

@@ -1,0 +1,99 @@
+# Covers that ORION cannot keep: the drive they go to is not plugged in, or takes no picture. ORION
+# asks for nothing in vain then, says why, and goes on when it can. The art server is played by the
+# test, and nothing else is asked.
+#
+#   ps5test run <ORION's app folder> examples/orion/art-away.ps5test
+include retroarch.txt
+# With another USB drive plugged in, the covers would go there: a drive may be in any port.
+unplug /mnt/usb0
+copy files/game.bin to /data/roms/gba/Dune.gba
+copy files/game.bin to /data/roms/gba/Fen.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/data/roms/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/data/roms/gba/Fen.gba", "label": "Fen", "db_name": "gba.lpl"}
+    ]}
+define asked /v1/cover?system=Nintendo%20-%20Game%20Boy%20Advance
+define covers /mnt/usb0/ORION/art/Nintendo - Game Boy Advance
+write /data/orion/art-server.txt http://${address}:9100
+serve 9100 ${asked}&name=Dune.gba&kind=front&sure=1 from files/case-front.png
+serve 9100 ${asked}&name=Fen.gba&kind=front&sure=1 from files/cover.png
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": true,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "sys:Nintendo - Game Boy Advance",
+      "art_dir": "/mnt/usb0/ORION/art"
+    }
+
+test Looks for box art once its drive is plugged in
+start
+expect file /data/orion/scan.txt contains titles=5
+wait 12s
+expect no request 9100 ${asked}
+picture no covers yet
+# Settings, Box art
+press r3
+wait 500ms
+press r1 6 times
+press right, down
+wait 500ms
+picture why there are none
+press circle 2 times
+wait 500ms
+# One of the two covers is on the drive already.
+drive /mnt/usb0 64GB free 20GB
+copy files/cover.png to ${covers}/Fen.png
+expect file ${covers}/Dune.png within 40s
+wait 3s
+picture both covers
+expect no request 9100 ${asked}&name=Fen.gba
+
+# A file is where the drive's folder has to go. The first cover cannot be kept, so no other is asked
+# for.
+test Stops looking for box art when its folder takes none
+drive /mnt/usb0 64GB free 20GB
+write /mnt/usb0/ORION a file
+start
+expect request 9100 ${asked}&name=Dune.gba&kind=front&sure=1 within 40s
+wait 1s
+picture what it says
+wait 5s
+expect no request 9100 ${asked}&name=Fen.gba
+
+test Keeps the player's own picture when box art arrives for the game
+drive /mnt/usb0 64GB free 20GB
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "sys:Nintendo - Game Boy Advance",
+      "art_dir": "/mnt/usb0/ORION/art"
+    }
+copy files/background.png to /data/orion/custom-art/rom-54e4b477dda2.png
+start
+expect file /data/orion/scan.txt contains titles=5
+wait 2s
+picture the player's own picture
+# Options, Download box art
+press options
+wait 500ms
+press down 13 times
+wait 500ms
+picture the menu
+press cross
+expect file ${covers}/Dune.png within 40s
+wait 1s
+picture what it says

@@ -23,7 +23,7 @@ wait 500ms
 press cross
 wait 500ms
 press right
-hold cross 2500ms
+hold cross 4s
 expect no file /mnt/usb0/gba/Dune.gba
 wait 1s
 picture only Reef is left
@@ -89,7 +89,7 @@ wait 500ms
 press cross
 wait 500ms
 press right
-hold cross 2500ms
+hold cross 4s
 expect no file /mnt/usb0/gba/Dune.gba
 wait 1s
 press l1 5 times
@@ -108,7 +108,7 @@ remove /data/homebrew/PPSA90012
 write /data/orion/library.json
     {
       "setup_done": true,
-      "whats_new_seen": "01.300.000",
+      "whats_new_seen": "${version}",
       "auto_art": false,
       "check_updates": false,
       "auto_update": false,
@@ -138,7 +138,7 @@ press cross
 wait 500ms
 picture the question
 press right
-hold cross 2500ms
+hold cross 4s
 expect helper orion-pkginstall.elf
 expect no file /user/app/PPSA90011 within 30s
 expect no file /user/app/PPSA90012 within 30s
@@ -160,7 +160,7 @@ write /data/orion/system-apps/PPSA90012/param.json
 write /data/orion/library.json
     {
       "setup_done": true,
-      "whats_new_seen": "01.300.000",
+      "whats_new_seen": "${version}",
       "auto_art": false,
       "check_updates": false,
       "auto_update": false,
@@ -183,6 +183,6 @@ press cross
 wait 500ms
 picture the question
 press right
-hold cross 2500ms
+hold cross 4s
 # "2 apps to uninstall", and nothing about files.
 picture the note

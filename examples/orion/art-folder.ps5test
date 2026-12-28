@@ -1,0 +1,146 @@
+# Box art in another folder. The pictures are copied there while the player goes on, and the folder
+# they were in stays in use until the last of them has arrived: no cover is missing meanwhile,
+# whatever becomes of the copy.
+#
+#   ps5test run <ORION's app folder> examples/orion/art-folder.ps5test
+include retroarch.txt
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Fen.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Fen.gba", "label": "Fen", "db_name": "gba.lpl"}
+    ]}
+copy files/cover.png to /data/orion/art/Nintendo - Game Boy Advance/Dune.png
+copy files/case-front.png to /data/orion/art/Nintendo - Game Boy Advance/Fen.png
+
+# Settings, Storage, Box art folder: from ORION's folder to the USB drive.
+test Copies box art to its new folder and leaves the old one as it is
+start
+expect file /data/orion/scan.txt contains titles=5
+press r3
+wait 500ms
+press r1 7 times
+press right
+wait 500ms
+press right
+expect file /data/orion/library.json contains "art_dir": "/mnt/usb0/ORION/art"
+expect log box art: 2 pictures copied to /mnt/usb0/ORION/art, 0 left behind; no fault
+expect file /mnt/usb0/ORION/art/Nintendo - Game Boy Advance/Dune.png
+expect file /mnt/usb0/ORION/art/Nintendo - Game Boy Advance/Fen.png
+expect file /data/orion/art/Nintendo - Game Boy Advance/Dune.png
+expect file /data/orion/art/Nintendo - Game Boy Advance/Fen.png
+expect no file /data/orion/library.json contains "art_from"
+picture the storage page
+press circle 2 times
+wait 1s
+picture the covers
+
+test Copies nothing to a folder that was only passed by
+drive /mnt/ext0 1TB free 500GB
+start
+expect file /data/orion/scan.txt contains titles=5
+press r3
+wait 500ms
+press r1 7 times
+press right
+wait 500ms
+press right 2 times
+expect file /mnt/ext0/ORION/art/Nintendo - Game Boy Advance/Dune.png
+expect file /mnt/ext0/ORION/art/Nintendo - Game Boy Advance/Fen.png
+wait 3s
+expect no file /mnt/usb0/ORION
+expect file /data/orion/library.json contains "art_dir": "/mnt/ext0/ORION/art"
+
+test Copies nothing when the folder is the old one again
+start
+expect file /data/orion/scan.txt contains titles=5
+press r3
+wait 500ms
+press r1 7 times
+press right
+wait 500ms
+press right, left
+wait 6s
+expect no file /mnt/usb0/ORION
+expect no file /data/orion/library.json contains "art_from"
+expect no file /data/orion/library.json contains "/mnt/usb0/ORION/art"
+
+# A file is where the drive's folder has to go, so it takes no picture.
+test Keeps box art where it is when the drive does not take it
+write /mnt/usb0/ORION a file
+start
+expect file /data/orion/scan.txt contains titles=5
+press r3
+wait 500ms
+press r1 7 times
+press right
+wait 500ms
+press right
+expect log box art: 0 pictures copied to /mnt/usb0/ORION/art
+expect file /data/orion/library.json contains "art_from": ""
+wait 1s
+picture what it says
+press circle 2 times
+wait 1s
+picture the covers are still there
+close app
+# It is tried again when ORION is opened the next time.
+remove /mnt/usb0/ORION
+start
+expect file /mnt/usb0/ORION/art/Nintendo - Game Boy Advance/Dune.png within 40s
+expect file /mnt/usb0/ORION/art/Nintendo - Game Boy Advance/Fen.png
+expect no file /data/orion/library.json contains "art_from"
+wait 1s
+picture box art was copied
+
+# ORION was closed after the first of two pictures.
+test Brings the rest of box art along at its next start
+copy files/cover.png to /mnt/usb0/ORION/art/Nintendo - Game Boy Advance/Dune.png
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "sys:Nintendo - Game Boy Advance",
+      "art_dir": "/mnt/usb0/ORION/art",
+      "art_from": ""
+    }
+start
+expect file /data/orion/scan.txt contains titles=5
+# Both covers come from the folder that has both.
+expect log path=/data/orion/art/Nintendo - Game Boy Advance/Fen.png
+expect file /mnt/usb0/ORION/art/Nintendo - Game Boy Advance/Fen.png within 30s
+expect no file /data/orion/library.json contains "art_from"
+wait 1s
+picture both covers
+
+# There is no extended storage. What is put into its empty slot would be gone when the console
+# starts again, so box art stays where it is until such a drive is plugged in.
+test Copies no box art to a drive that is not plugged in
+start
+expect file /data/orion/scan.txt contains titles=5
+press r3
+wait 500ms
+press r1 7 times
+press right
+wait 500ms
+press right 2 times
+expect file /data/orion/library.json contains "art_dir": "/mnt/ext0/ORION/art"
+wait 5s
+picture what it says
+expect no file /mnt/ext0/ORION
+expect file /data/orion/library.json contains "art_from": ""
+press circle 2 times
+wait 1s
+picture the covers are still there
+drive /mnt/ext0 1TB free 500GB
+write /mnt/ext0/readme.txt It is not empty.
+expect file /mnt/ext0/ORION/art/Nintendo - Game Boy Advance/Dune.png within 40s
+expect file /mnt/ext0/ORION/art/Nintendo - Game Boy Advance/Fen.png
+expect no file /data/orion/library.json contains "art_from"

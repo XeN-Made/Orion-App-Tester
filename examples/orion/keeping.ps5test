@@ -1,0 +1,91 @@
+# What a player sets up with the controller is there again at the next start: a star, another
+# name, a tab of their own, a hidden title, the order of a tab.
+#
+# Each test goes to another tab after the second start. ORION writes its settings then, all of
+# them, so what the file still says is what ORION had read.
+#
+#   ps5test run <ORION's app folder> examples/orion/keeping.ps5test
+include console.txt
+game PPSA90003 Copper Lake
+
+test Keeps a star and another name
+start
+wait 3s
+press square
+expect file /data/orion/favourites.json contains PPSA90001 within 5s
+# Options, Rename... (the sixth row). Triangle types a space, Cross the 1, Options is done.
+press options
+wait 500ms
+press down 5 times
+press cross
+wait 800ms
+press triangle, cross, options
+expect file /data/orion/library.json contains "PPSA90001": "Blue Harbor 1" within 5s
+close app
+start
+wait 3s
+picture starred and renamed
+press r1
+expect file /data/orion/library.json contains "last_tab": "games" within 5s
+expect file /data/orion/library.json contains "PPSA90001": "Blue Harbor 1"
+expect file /data/orion/favourites.json contains PPSA90001
+
+test Keeps a tab of the player's own
+start
+wait 3s
+# Options, Move to a new tab... (the fourth row from the end: up from the first row is the last)
+press options
+wait 500ms
+press up 4 times
+press cross
+wait 800ms
+# The keyboard begins on the 1: down and right is the w
+press down, right, cross, options
+expect file /data/orion/library.json contains "name": "w" within 5s
+close app
+start
+wait 3s
+# All, Games, Homebrew, Media, Favourites, then the player's own
+press r1 5 times
+wait 1s
+picture the tab of the player's own
+expect file /data/orion/library.json contains "last_tab": "tab:t1" within 5s
+expect file /data/orion/library.json contains "PPSA90001": "t1"
+
+test Keeps a hidden title hidden
+start
+wait 3s
+# Options, Hide this title (the fifth row)
+press options
+wait 500ms
+press down 4 times
+press cross
+expect file /data/orion/library.json contains "hidden_titles": ["PPSA90001"] within 5s
+close app
+start
+wait 3s
+picture without Blue Harbor
+press r1
+expect file /data/orion/library.json contains "last_tab": "games" within 5s
+expect file /data/orion/library.json contains "hidden_titles": ["PPSA90001"]
+
+test Keeps the order of a tab
+start
+wait 3s
+# The list of orders is above the covers
+press up, cross
+wait 800ms
+press down 2 times
+wait 300ms
+picture the list of orders
+press cross
+expect file /data/orion/library.json contains "sort": "name_reversed" within 5s
+wait 1s
+picture another order
+close app
+start
+wait 3s
+picture still in that order
+press r1
+expect file /data/orion/library.json contains "last_tab": "games" within 5s
+expect file /data/orion/library.json contains "sort": "name_reversed"

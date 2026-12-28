@@ -1,0 +1,90 @@
+# The orders "Largest first" and "Smallest first". The games are as large as real ones and take
+# no room on the PC. ORION opens on the Xbox 360's tab with its first game in focus and starts a
+# game without its launch scene.
+#
+#   ps5test run <ORION's app folder> examples/orion/sizes.ps5test
+include console.txt
+game PPSA50011 PS5X360
+size /mnt/usb0/xbox360/Kiln.iso 3GB
+
+test Sorts games by their size
+size /mnt/usb0/xbox360/Dune.iso 2GB
+size /mnt/usb0/xbox360/Fen.iso 7GB
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Microsoft - Xbox 360",
+      "tab_settings": { "sys:Microsoft - Xbox 360": { "sort": "largest" } }
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture largest first
+press cross
+expect game PPSA50011 with /mnt/usb0/xbox360/Fen.iso within 20s
+
+# The game's folder is large. The file that starts it is not.
+test Does not take a folder's game for the smallest
+write /mnt/usb0/xbox360/Reef/default.xex XEX2
+size /mnt/usb0/xbox360/Reef/default.xex 10MB
+size /mnt/usb0/xbox360/Reef/media/world.bin 6GB
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Microsoft - Xbox 360",
+      "tab_settings": { "sys:Microsoft - Xbox 360": { "sort": "smallest" } }
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture smallest first
+# Its size may come a moment after the others: to the first game, wherever the focus is by now.
+press left 2 times
+press cross
+expect game PPSA50011 with /mnt/usb0/xbox360/Kiln.iso within 20s
+
+# A disc in several files: a sheet of a few lines names its tracks, and the sheet is what starts.
+test Counts the tracks of a disc and not only its sheet
+game PPSA99248 PSwanStation
+size /mnt/usb0/psx/Fen.chd 300MB
+write /mnt/usb0/psx/Moss/Moss.cue
+    FILE "Moss (Track 1).bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+    FILE "Moss (Track 2).bin" BINARY
+      TRACK 02 AUDIO
+        INDEX 00 00:00:00
+        INDEX 01 00:02:00
+size /mnt/usb0/psx/Moss/Moss (Track 1).bin 560MB
+size /mnt/usb0/psx/Moss/Moss (Track 2).bin 40MB
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Sony - PlayStation",
+      "tab_settings": { "sys:Sony - PlayStation": { "sort": "largest" } }
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture the disc in two tracks first
+press left 2 times
+press cross
+expect game PPSA99248 with /mnt/usb0/psx/Moss/Moss.cue within 20s

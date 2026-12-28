@@ -1,0 +1,5 @@
+# Opens the case of the game in focus in the Cases view: Options, Open case (the third row).
+press options
+wait 500ms
+press down, down, cross
+wait 1500ms

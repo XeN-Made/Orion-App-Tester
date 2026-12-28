@@ -1,0 +1,135 @@
+# ORION's shortcuts for a program that tests it: a line in a file takes it straight to a place in
+# its menus. They save other tests the way there, so here they have to lead where the buttons do,
+# and never further than to a question.
+#
+#   ps5test run <ORION's app folder> examples/orion/shortcuts.ps5test
+include retroarch.txt
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Fen.gba
+copy files/game.bin to /mnt/usb0/gba/Kiln.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Fen.gba", "label": "Fen", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"}
+    ]}
+
+test Goes to a tab, a view and a title
+start
+expect log [HUI] test mode: quick=
+expect file /data/orion/scan.txt contains titles=6
+write /data/orion/dev-request.txt go tab/all 1
+expect file /data/orion/library.json contains "last_tab": "all"
+write /data/orion/dev-request.txt go system/gba 2
+expect file /data/orion/library.json contains "last_tab": "sys:Nintendo - Game Boy Advance"
+write /data/orion/dev-request.txt go view/list 3
+expect log [HUI] go view/list
+wait 1s
+picture the GBA games in a list
+write /data/orion/dev-request.txt go view/default 4
+write /data/orion/dev-request.txt go title/kiln 5
+expect log [HUI] go title/kiln
+wait 500ms
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Kiln.gba
+
+test Goes to every page of Settings
+start
+expect file /data/orion/scan.txt contains titles=6
+write /data/orion/dev-request.txt go settings/Library 1
+expect log [HUI] go settings/Library
+wait 700ms
+picture Library
+write /data/orion/dev-request.txt go settings/Tabs 2
+expect log [HUI] go settings/Tabs
+wait 700ms
+picture Tabs
+write /data/orion/dev-request.txt go settings/Labels 3
+expect log [HUI] go settings/Labels
+wait 700ms
+picture Labels
+write /data/orion/dev-request.txt go settings/Emulators 4
+expect log [HUI] go settings/Emulators
+wait 700ms
+picture Emulators
+write /data/orion/dev-request.txt go settings/Sound 5
+expect log [HUI] go settings/Sound
+wait 700ms
+picture Sound
+write /data/orion/dev-request.txt go settings/Appearance 6
+expect log [HUI] go settings/Appearance
+wait 700ms
+picture Appearance
+write /data/orion/dev-request.txt go settings/Box art 7
+expect log [HUI] go settings/Box art
+write /data/orion/dev-request.txt go settings/Storage 8
+expect log [HUI] go settings/Storage
+write /data/orion/dev-request.txt go settings/RomM 9
+expect log [HUI] go settings/RomM
+write /data/orion/dev-request.txt go settings/Network drives 10
+expect log [HUI] go settings/Network drives
+write /data/orion/dev-request.txt go settings/System 11
+expect log [HUI] go settings/System
+write /data/orion/dev-request.txt go settings/About 12
+expect log [HUI] go settings/About
+write /data/orion/dev-request.txt go settings/Kitchen 13
+expect log [HUI] go settings/Kitchen: could not, Settings has no such page
+write /data/orion/dev-request.txt go library 14
+expect log [HUI] go library
+wait 700ms
+picture back in the library
+
+test Scans for emulators
+start
+expect file /data/orion/scan.txt contains titles=6
+write /data/orion/dev-request.txt go scan 1
+expect log emulators scanned again: 1 apps, 3 games
+
+test Asks before it deletes and leaves the answer to the player
+start
+expect file /data/orion/scan.txt contains titles=6
+wait 1s
+write /data/orion/dev-request.txt go delete 1
+expect log [HUI] go delete
+wait 700ms
+picture the question about Dune
+# Another shortcut answers no question.
+write /data/orion/dev-request.txt go delete 2
+expect log [HUI] go delete: could not, a question is open
+write /data/orion/dev-request.txt go library 3
+expect log [HUI] go library: could not, a question is open
+# The focus is on Cancel.
+hold cross 3s
+wait 1s
+expect file /mnt/usb0/gba/Dune.gba
+write /data/orion/dev-request.txt go delete 4
+wait 700ms
+press right
+hold cross 4s
+expect no file /mnt/usb0/gba/Dune.gba
+expect file /mnt/usb0/gba/Fen.gba
+
+test Honours a request once
+start
+expect file /data/orion/scan.txt contains titles=6
+write /data/orion/dev-request.txt go full-screen/on again
+expect file /data/orion/library.json contains "full_screen": true
+press touchpad
+expect file /data/orion/library.json contains "full_screen": false
+close app
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+expect file /data/orion/library.json contains "full_screen": false
+
+test Takes no shortcut on a console without the file for tests
+# As on every player's console. ORION is at the usual address then: alone, or it would meet the
+# console of another test there.
+alone
+remove /data/orion/test-mode.txt
+start
+expect file /data/orion/scan.txt contains titles=6
+write /data/orion/dev-request.txt go full-screen/on 1
+expect no log [HUI] go for 4s
+expect no log [HUI] test mode

@@ -1,0 +1,319 @@
+# The full screen view: the tabs, one row of games, and the one in focus large, with its picture
+# over the whole screen. The touchpad turns it on and off.
+#
+#   ps5test run <ORION's app folder> examples/orion/full-screen.ps5test
+include retroarch.txt
+copy files/background.png to /data/homebrew/PPSA90001/sce_sys/pic0.png
+copy files/background.png to /data/homebrew/PPSA90001/sce_sys/pic1.png
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Fen.gba
+copy files/game.bin to /mnt/usb0/gba/Kiln.gba
+copy files/game.bin to /mnt/usb0/gba/Moss.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Fen.gba", "label": "Fen", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Moss.gba", "label": "Moss", "db_name": "gba.lpl"}
+    ]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "last_tab": "sys:Nintendo - Game Boy Advance"
+    }
+
+test Turns the full screen view on and off with the touchpad
+include retroarch.txt
+start
+expect file /data/orion/scan.txt contains titles=7
+wait 1s
+press right
+press touchpad
+expect file /data/orion/library.json contains "full_screen": true
+wait 1500ms
+picture Fen in the full screen view
+press touchpad
+expect file /data/orion/library.json contains "full_screen": false
+wait 1s
+picture Fen in the library
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Fen.gba
+
+test Turns the full screen view on in Settings and keeps it
+include retroarch.txt
+start
+expect file /data/orion/scan.txt contains titles=7
+# Settings, Library, Full screen (the third row)
+press r3
+wait 500ms
+press right, down, down, cross
+expect file /data/orion/library.json contains "full_screen": true
+wait 500ms
+picture the switch in Settings
+press circle 2 times
+wait 1500ms
+picture the full screen view
+close app
+start
+wait 4s
+picture the full screen view after a restart
+expect file /data/orion/library.json contains "full_screen": true
+# Options, Leave full screen (the third from the end)
+press options
+wait 500ms
+press up 2 times
+wait 300ms
+picture the row in the menu
+press cross
+expect file /data/orion/library.json contains "full_screen": false
+wait 1s
+picture the library again
+
+test Starts a game from the row
+start
+expect file /data/orion/scan.txt contains titles=7
+press right 2 times
+wait 1500ms
+picture Kiln in focus
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Kiln.gba
+
+test Starts a game with Play and comes back to it
+start
+expect file /data/orion/scan.txt contains titles=7
+press right 3 times
+press down
+wait 1s
+picture the focus is on Play
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Moss.gba
+wait 2s
+close game
+expect app within 30s
+wait 5s
+picture the full screen view again
+
+test Opens a game's menu beside Play
+start
+expect file /data/orion/scan.txt contains titles=7
+press right, down, right, cross
+wait 700ms
+picture the menu of Fen
+# Add to Favourites (the fourth row)
+press down 3 times
+press cross
+wait 500ms
+expect file /data/orion/favourites.json contains rom-
+
+test Goes through the tabs, to the search and to Settings
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "full_screen_layout": "row",
+      "last_tab": "all"
+    }
+start
+expect file /data/orion/scan.txt contains titles=7
+press up
+wait 500ms
+picture the focus is on the tabs
+press right
+expect file /data/orion/library.json contains "last_tab": "games"
+press right 4 times
+wait 700ms
+picture the last tab
+press right
+wait 500ms
+picture the search
+press right
+wait 500ms
+picture the settings
+press cross
+wait 1s
+picture Settings
+press circle
+wait 700ms
+press circle
+wait 700ms
+press cross
+expect game PPSA90120 within 20s
+
+test Moves the focus in the full screen view to the next game when its own is deleted
+start
+expect file /data/orion/scan.txt contains titles=7
+press right
+# Options, Remove... (the last row), Delete the game file...
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 700ms
+picture the question
+press right
+hold cross 4s
+expect no file /mnt/usb0/gba/Fen.gba
+wait 1500ms
+picture the focus is on Kiln
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Kiln.gba
+
+test Ticks games in the full screen view
+start
+expect file /data/orion/scan.txt contains titles=7
+# Fen: Options, Select several... (the fourth from the end), and Kiln as well
+press right
+press options
+wait 500ms
+press up 4 times
+wait 300ms
+picture the row in the menu
+press cross
+wait 500ms
+press right, cross
+wait 1s
+picture Fen and Kiln are ticked
+# Nothing is started meanwhile, and nothing has the focus below the row.
+press down
+wait 300ms
+press options
+wait 500ms
+press down 5 times
+press cross
+wait 700ms
+picture the question
+press right
+hold cross 4s
+expect no file /mnt/usb0/gba/Fen.gba
+expect no file /mnt/usb0/gba/Kiln.gba
+expect file /mnt/usb0/gba/Dune.gba
+expect file /mnt/usb0/gba/Moss.gba
+
+test Shows what was played last first
+write /data/orion/play-log.txt
+    1798000000 1798003600 rom-25243d49b5bc
+    1798010000 1798013600 PPSA90002
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "full_screen_layout": "row",
+      "last_tab": "all"
+    }
+start
+expect file /data/orion/scan.txt contains titles=7
+wait 2s
+picture Ember Valley and Kiln come first
+press cross
+expect game PPSA90002 within 20s
+
+test Shows the case of a game whose background is damaged
+# Blue Harbor's is no picture, and Ember Valley's ends halfway.
+remove /data/homebrew/PPSA90001/sce_sys/pic1.png
+write /data/homebrew/PPSA90001/sce_sys/pic0.png This is no picture.
+copy files/cut-short.png to /data/homebrew/PPSA90002/sce_sys/pic0.png
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "full_screen": true,
+      "full_screen_layout": "row",
+      "last_tab": "games"
+    }
+start
+expect file /data/orion/scan.txt contains titles=7
+wait 2s
+picture the case of Blue Harbor
+press right
+wait 1500ms
+picture the case of Ember Valley
+press cross
+expect game PPSA90002 within 20s
+
+test Shows an emulated game first that was played last
+write /data/orion/play-log.txt
+    1798000000 1798003600 PPSA90002
+    1798010000 1798013600 rom-25243d49b5bc
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "full_screen_layout": "row",
+      "last_tab": "all"
+    }
+start
+expect file /data/orion/scan.txt contains titles=7
+wait 2s
+picture Kiln comes first, then Ember Valley
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Kiln.gba
+
+test Turns the case in the full screen view
+start
+expect file /data/orion/scan.txt contains titles=7
+wait 3s
+picture the case of Dune
+stick right right 900ms
+picture the case is turned
+wait 2s
+picture the case has come back
+
+test Finds a game from the full screen view
+start
+expect file /data/orion/scan.txt contains titles=7
+# Moss. A search for "n" finds Dune, Fen and Kiln: three down to the row of letters it is in, and
+# the sixth of them.
+press right 3 times
+press triangle
+wait 700ms
+press down 3 times
+press right 5 times
+press cross
+wait 700ms
+picture the keyboard
+press options
+wait 1500ms
+picture what was found
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Dune.gba

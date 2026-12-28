@@ -24,6 +24,38 @@ expect helper orion-launcher.elf ends
 wait 3s
 picture back in the library
 
+test Writes into its log how the start of a game went
+start
+press cross
+expect game PPSA90001 within 20s
+expect closed
+# The start shows the game going into its console. ORION reads that console's picture only then,
+# its largest one, and the log says when it was there.
+expect file /data/orion/boot.txt contains game start: the picture of
+expect file /data/orion/boot.txt contains came after
+wait 2s
+close game
+expect app
+# The log is a new one now, and the one before is kept.
+expect file /data/orion/boot-before.txt contains game start: the picture of
+
+test Leaves a night in rest mode out of the play time
+start
+press cross
+expect game PPSA90001 within 20s
+expect closed
+wait 3s
+rest 8h
+wait 2s
+close game
+expect file /data/orion/launch-helper.txt contains recorded
+# Eight hours are 28,800 seconds. ORION 1.3 has them all played.
+expect no file /data/orion/launch-helper.txt contains recorded 28
+expect file /data/homebrew/PPSA99062/play-log.txt contains PPSA90001
+expect app
+wait 2s
+picture Blue Harbor was played under a minute
+
 test Knows the space on every drive
 start
 expect helper orion-launcher.elf ends
@@ -46,7 +78,7 @@ send /app0/assets/payloads/orion-autostart.elf
 expect app within 30s
 
 test Opens by itself after rest mode
-write /data/orion/library.json {"setup_done": true, "whats_new_seen": "01.300.000", "auto_art": false, "check_updates": false, "auto_update": false, "title_music": false, "reopen_after_rest": true}
+write /data/orion/library.json {"setup_done": true, "whats_new_seen": "${version}", "auto_art": false, "check_updates": false, "auto_update": false, "title_music": false, "reopen_after_rest": true}
 start
 expect helper orion-resume.elf
 wait 4s

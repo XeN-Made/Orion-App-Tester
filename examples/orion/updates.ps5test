@@ -1,0 +1,54 @@
+# What an update of ORION leaves behind. ORION fetches it into /data/orion/update, its helper puts it in
+# place while ORION is closed, and the next start removes the files that were used: tens of megabytes.
+#
+# ORION 1.3 fails "Removes the files": it leaves them there.
+#
+#   ps5test run <ORION's app folder> examples/orion/updates.ps5test
+include console.txt
+write /data/orion/update/stage/files.txt eboot.bin
+write /data/orion/update/stage/eboot.bin A program.
+write /data/orion/update/PPSA99062.zip A download.
+
+# The helper leaves a line in ORION's own folder that says how it went. ORION reads it once.
+test Removes the files of an update that is installed
+write /data/orion/update/stage/version.txt ${version}
+write /data/homebrew/PPSA99062/update-result.txt 1 ${version}
+start
+expect no file /data/homebrew/PPSA99062/update-result.txt within 30s
+expect file /data/orion/update/log.txt contains helper: installed ${version}
+wait 1500ms
+picture ORION is updated
+expect no file /data/orion/update/stage/version.txt within 10s
+expect no file /data/orion/update/stage/eboot.bin
+expect no file /data/orion/update/PPSA99062.zip
+expect app
+
+test Keeps the files of an update that is still to come
+write /data/orion/update/stage/version.txt 99.000.000
+start
+expect file /data/orion/scan.txt contains titles=
+wait 4s
+expect file /data/orion/update/stage/version.txt contains 99.000.000
+expect file /data/orion/update/stage/eboot.bin
+expect file /data/orion/update/PPSA99062.zip
+expect app
+
+# As ORION hands it over when the player says "Update now". One file is in a folder that ORION's own
+# folder does not have yet. The staged param.json is only there to say whose update it is.
+test Puts a new version in place and opens it
+write /data/orion/update/stage/files.txt
+    assets/whats-new.txt
+    assets/brought-along/new.txt
+write /data/orion/update/stage/assets/whats-new.txt # 99.000.000
+write /data/orion/update/stage/assets/brought-along/new.txt Something new.
+write /data/orion/update/stage/sce_sys/param.json {"titleId": "PPSA99062"}
+write /data/orion/update/stage/version.txt 99.000.000
+write /data/orion/launch-request.txt
+    PPSA99062
+    @update /data/orion/update/stage	/data/homebrew/PPSA99062
+send /data/homebrew/PPSA99062/assets/payloads/orion-launcher.elf
+expect message ORION is updated within 30s
+expect file /data/homebrew/PPSA99062/assets/brought-along/new.txt contains Something new.
+expect file /data/homebrew/PPSA99062/assets/whats-new.txt contains # 99.000.000
+expect file /data/orion/update/previous/assets/whats-new.txt contains # ${version}
+expect app within 20s

@@ -1,0 +1,132 @@
+# The names that saves go by. Most cores keep a game's save as .srm, and some by a name of their
+# own: DeSmuME as .dsv, the older melonDS as .sav, Beetle Saturn as .bkr (docs.libretro.com). A
+# save that ORION brings from a RomM server must have the name that its core reads. By another name
+# it is there, and the game still starts from the old one. The server is played by the test.
+#
+# ORION 1.3 brings every save as .srm and fails all of these.
+#
+#   ps5test run <ORION's app folder> examples/orion/romm-save-names.ps5test
+include retroarch.txt
+write /data/orion/keys.txt
+    romm_url = http://${address}:8099
+    romm_token = test-token
+serve 8099 /api/platforms
+    [{"id": 4, "slug": "nds", "fs_slug": "nds", "name": "Nintendo DS", "rom_count": 1}]
+serve 8099 /api/roms?platform_ids=4
+    {"items": [
+      {"id": 9, "platform_id": 4, "platform_fs_slug": "nds", "name": "Reef",
+       "fs_name": "Reef.nds", "fs_size_bytes": 8}
+    ], "total": 1}
+serve 8099 /api/states []
+copy files/game.bin to /mnt/usb0/nds/Reef.nds
+write /data/homebrew/PPSA90120/playlists/nds.lpl
+    {"items": [{"path": "/mnt/usb0/nds/Reef.nds", "label": "Reef", "db_name": "nds.lpl"}]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "sys:Nintendo - Nintendo DS"
+    }
+
+# DeSmuME writes a mark behind its saves, and takes a .dsv without it for an empty one.
+test Brings DeSmuME a save of its own as it is
+write /data/homebrew/PPSA90120/savefiles/DeSmuME/Reef.dsv its own save
+serve 8099 /api/saves
+    [{"id": 34, "rom_id": 9, "emulator": "desmume", "file_name": "Reef.dsv", "file_size_bytes": 42,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/34/content the save of another device|-DESMUME SAVE-|
+start
+expect file /data/orion/romm-saves.tsv contains Reef.dsv within 30s
+wait 2s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/DeSmuME/Reef.dsv contains the save of another device
+expect file /data/homebrew/PPSA90120/savefiles/DeSmuME/Reef.dsv.orion-backup is its own save
+
+# A plain one it reads as .sav, and only where there is no .dsv.
+test Gives DeSmuME a plain save as a .sav
+write /data/homebrew/PPSA90120/savefiles/DeSmuME/Reef.dsv its own save
+serve 8099 /api/saves
+    [{"id": 35, "rom_id": 9, "emulator": "desmume", "file_name": "Reef.srm", "file_size_bytes": 26,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/35/content the save of another device
+start
+expect file /data/orion/romm-saves.tsv contains Reef.srm within 30s
+wait 2s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/DeSmuME/Reef.sav is the save of another device
+expect no file /data/homebrew/PPSA90120/savefiles/DeSmuME/Reef.dsv
+expect file /data/homebrew/PPSA90120/savefiles/DeSmuME/Reef.dsv.orion-backup is its own save
+
+# melonDS knows a save by its size, and the mark makes it too long.
+test Gives melonDS a save without the mark of DeSmuME
+remove /data/homebrew/PPSA90120/cores/desmume_libretro.so
+remove /data/homebrew/PPSA90120/cores/desmume_libretro.info
+write /data/homebrew/PPSA90120/cores/melonds_libretro.so a stand-in
+write /data/homebrew/PPSA90120/cores/melonds_libretro.info
+    display_name = "Nintendo - DS (melonDS)"
+    corename = "melonDS"
+    database = "Nintendo - Nintendo DS"
+    supported_extensions = "nds|dsi"
+write /data/homebrew/PPSA90120/savefiles/melonDS/Reef.sav its own save
+serve 8099 /api/saves
+    [{"id": 36, "rom_id": 9, "emulator": "desmume", "file_name": "Reef.dsv", "file_size_bytes": 128,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/36/content the save of another device|<--Snip above here to create a raw sav by excluding this DeSmuME savedata footer:0000|-DESMUME SAVE-|
+start
+expect file /data/orion/romm-saves.tsv contains Reef.dsv within 30s
+wait 2s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/melonDS/Reef.sav is the save of another device
+expect file /data/homebrew/PPSA90120/savefiles/melonDS/Reef.sav.orion-backup is its own save
+
+test Brings Beetle Saturn a save as a .bkr
+write /data/homebrew/PPSA90120/cores/mednafen_saturn_libretro.so a stand-in
+write /data/homebrew/PPSA90120/cores/mednafen_saturn_libretro.info
+    display_name = "Sega - Saturn (Beetle Saturn)"
+    corename = "Beetle Saturn"
+    database = "Sega - Saturn"
+    supported_extensions = "ccd|chd|cue|toc|m3u"
+copy files/game.bin to /mnt/usb0/saturn/Kelp.chd
+write /data/homebrew/PPSA90120/playlists/saturn.lpl
+    {"items": [{"path": "/mnt/usb0/saturn/Kelp.chd", "label": "Kelp", "db_name": "saturn.lpl"}]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "sys:Sega - Saturn"
+    }
+write /data/homebrew/PPSA90120/savefiles/Beetle Saturn/Kelp.bkr
+    its own save
+serve 8099 /api/platforms
+    [{"id": 5, "slug": "saturn", "fs_slug": "saturn", "name": "Saturn", "rom_count": 1}]
+serve 8099 /api/roms?platform_ids=5
+    {"items": [
+      {"id": 10, "platform_id": 5, "platform_fs_slug": "saturn", "name": "Kelp",
+       "fs_name": "Kelp.chd", "fs_size_bytes": 8}
+    ], "total": 1}
+serve 8099 /api/saves
+    [{"id": 37, "rom_id": 10, "emulator": "Beetle Saturn", "file_name": "Kelp.bkr",
+      "file_size_bytes": 26, "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/37/content the save of another device
+start
+expect file /data/orion/romm-saves.tsv contains Kelp.bkr within 30s
+wait 2s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/Beetle Saturn/Kelp.bkr is the save of another device
+expect file /data/homebrew/PPSA90120/savefiles/Beetle Saturn/Kelp.bkr.orion-backup is its own save

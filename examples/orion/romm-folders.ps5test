@@ -1,0 +1,344 @@
+# Games that a RomM server keeps as a folder: a disc's tracks and their sheet, a game's discs. ORION
+# brings the files that make the game up, one after another, into a folder of the game's own, and
+# writes a list of them, which is what starts. The server is played by the test.
+#
+# ORION 1.3 asks for all of it packed in one ZIP. RetroArch takes only one file out of that, so a
+# disc has no tracks and a game no second disc.
+#
+#   ps5test run <ORION's app folder> examples/orion/romm-folders.ps5test
+include retroarch.txt
+write /data/homebrew/PPSA90120/cores/swanstation_libretro.so a stand-in
+write /data/homebrew/PPSA90120/cores/swanstation_libretro.info
+    display_name = "SwanStation"
+    corename = "SwanStation"
+    database = "Sony - PlayStation"
+    supported_extensions = "exe|cue|bin|img|iso|chd|pbp|ecm|mds|m3u"
+# A game of the console's own, so that there is a tab for them from the start.
+write /mnt/usb0/psx/Amber.chd a disc in one file
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "rom_folders": [{"path": "/mnt/usb0/psx", "system": "Sony - PlayStation", "emulator": "retroarch"}],
+      "last_tab": "sys:Sony - PlayStation"
+    }
+write /data/orion/keys.txt
+    romm_url = http://${address}:8099
+    romm_token = test-token
+serve 8099 /api/platforms
+    [{"id": 2, "slug": "psx", "fs_slug": "psx", "name": "PlayStation", "rom_count": 1}]
+serve 8099 /api/saves []
+serve 8099 /api/states []
+serve 8099 /api/roms?platform_ids=2
+    {"items": [
+      {"id": 21, "platform_id": 2, "platform_fs_slug": "psx", "name": "Vale",
+       "fs_name": "Vale (USA)", "has_multiple_files": true, "fs_size_bytes": 200}
+    ], "total": 1}
+serve 8099 /api/roms/21
+    {"id": 21, "fs_name": "Vale (USA)", "files": [
+      {"id": 101, "file_name": "Vale (USA) (Track 1).bin",
+       "full_path": "roms/psx/Vale (USA)/Vale (USA) (Track 1).bin", "file_size_bytes": 10, "category": null},
+      {"id": 102, "file_name": "Vale (USA) (Track 2).bin",
+       "full_path": "roms/psx/Vale (USA)/Vale (USA) (Track 2).bin", "file_size_bytes": 11, "category": null},
+      {"id": 103, "file_name": "Vale (USA).cue",
+       "full_path": "roms/psx/Vale (USA)/Vale (USA).cue", "file_size_bytes": 161, "category": null},
+      {"id": 104, "file_name": "Vale (USA).pdf",
+       "full_path": "roms/psx/Vale (USA)/Vale (USA).pdf", "file_size_bytes": 10, "category": "manual"}
+    ]}
+serve 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%201%29.bin?file_ids=101 data track
+serve 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%202%29.bin?file_ids=102 music track
+serve 8099 /api/roms/21/content/Vale%20%28USA%29.cue?file_ids=103
+    FILE "Vale (USA) (Track 1).bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+    FILE "Vale (USA) (Track 2).bin" BINARY
+      TRACK 02 AUDIO
+        INDEX 01 00:00:00
+serve 8099 /api/roms/21/content/Vale%20%28USA%29.pdf?file_ids=104 its manual
+
+test Brings a disc with all its tracks and starts it
+start
+expect request 8099 /api/states within 30s
+wait 3s
+picture the game on the server
+press right, cross
+expect request 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%202%29.bin?file_ids=102 once
+expect game PPSA90120 within 30s
+expect file /data/homebrew/PPSA90120/args.txt contains /data/orion/romm/games/psx/Vale (USA)
+expect file /data/orion/romm/games/psx/Vale (USA).m3u contains Vale (USA)/Vale (USA).cue
+expect file /data/orion/romm/games/psx/Vale (USA)/Vale (USA).cue contains Track 2
+expect file /data/orion/romm/games/psx/Vale (USA)/Vale (USA) (Track 1).bin is data track
+expect file /data/orion/romm/games/psx/Vale (USA)/Vale (USA) (Track 2).bin is music track
+# Its manual is not part of the game.
+expect no file /data/orion/romm/games/psx/Vale (USA)/Vale (USA).pdf
+
+test Brings every disc of a game
+serve 8099 /api/roms?platform_ids=2
+    {"items": [
+      {"id": 22, "platform_id": 2, "platform_fs_slug": "psx", "name": "Fen",
+       "fs_name": "Fen", "has_multiple_files": true, "fs_size_bytes": 200}
+    ], "total": 1}
+serve 8099 /api/roms/22
+    {"id": 22, "fs_name": "Fen", "files": [
+      {"id": 210, "file_name": "Fen (Disc 1).bin",
+       "full_path": "roms/psx/Fen/Fen (Disc 1).bin", "file_size_bytes": 6, "category": null},
+      {"id": 211, "file_name": "Fen (Disc 1).cue",
+       "full_path": "roms/psx/Fen/Fen (Disc 1).cue", "file_size_bytes": 75, "category": null},
+      {"id": 220, "file_name": "Fen (Disc 2).bin",
+       "full_path": "roms/psx/Fen/Fen (Disc 2).bin", "file_size_bytes": 6, "category": null},
+      {"id": 221, "file_name": "Fen (Disc 2).cue",
+       "full_path": "roms/psx/Fen/Fen (Disc 2).cue", "file_size_bytes": 75, "category": null}
+    ]}
+serve 8099 /api/roms/22/content/Fen%20%28Disc%201%29.bin?file_ids=210 disc 1
+serve 8099 /api/roms/22/content/Fen%20%28Disc%201%29.cue?file_ids=211
+    FILE "Fen (Disc 1).bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+serve 8099 /api/roms/22/content/Fen%20%28Disc%202%29.bin?file_ids=220 disc 2
+serve 8099 /api/roms/22/content/Fen%20%28Disc%202%29.cue?file_ids=221
+    FILE "Fen (Disc 2).bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press right, cross
+expect game PPSA90120 within 30s
+expect file /data/orion/romm/games/psx/Fen.m3u contains Fen/Fen (Disc 1).cue
+expect file /data/orion/romm/games/psx/Fen.m3u contains Fen/Fen (Disc 2).cue
+expect file /data/orion/romm/games/psx/Fen/Fen (Disc 1).bin is disc 1
+expect file /data/orion/romm/games/psx/Fen/Fen (Disc 2).bin is disc 2
+
+# A .gdi names its tracks without quotes, and the last one holds the game.
+test Brings a Dreamcast disc with its three tracks
+write /data/homebrew/PPSA90120/cores/flycast_libretro.so a stand-in
+write /data/homebrew/PPSA90120/cores/flycast_libretro.info
+    display_name = "Sega - Dreamcast/Naomi (Flycast)"
+    corename = "Flycast"
+    database = "Sega - Dreamcast"
+    supported_extensions = "chd|cdi|elf|cue|gdi|lst|bin|dat|zip|7z|m3u"
+write /mnt/usb0/dc/Amber.chd a disc in one file
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "rom_folders": [{"path": "/mnt/usb0/dc", "system": "Sega - Dreamcast", "emulator": "retroarch"}],
+      "last_tab": "sys:Sega - Dreamcast"
+    }
+serve 8099 /api/platforms
+    [{"id": 3, "slug": "dc", "fs_slug": "dc", "name": "Dreamcast", "rom_count": 1}]
+serve 8099 /api/roms?platform_ids=3
+    {"items": [
+      {"id": 23, "platform_id": 3, "platform_fs_slug": "dc", "name": "Gale",
+       "fs_name": "Gale", "has_multiple_files": true, "fs_size_bytes": 140}
+    ], "total": 1}
+serve 8099 /api/roms/23
+    {"id": 23, "fs_name": "Gale", "files": [
+      {"id": 231, "file_name": "disc.gdi",
+       "full_path": "roms/dc/Gale/disc.gdi", "file_size_bytes": 94, "category": null},
+      {"id": 232, "file_name": "track01.bin",
+       "full_path": "roms/dc/Gale/track01.bin", "file_size_bytes": 7, "category": null},
+      {"id": 233, "file_name": "track02.raw",
+       "full_path": "roms/dc/Gale/track02.raw", "file_size_bytes": 7, "category": null},
+      {"id": 234, "file_name": "track03.bin",
+       "full_path": "roms/dc/Gale/track03.bin", "file_size_bytes": 7, "category": null}
+    ]}
+serve 8099 /api/roms/23/content/disc.gdi?file_ids=231
+    3
+    1 0 4 2352 track01.bin 0
+    2 600 0 2352 track02.raw 0
+    3 45000 4 2352 track03.bin 0
+serve 8099 /api/roms/23/content/track01.bin?file_ids=232 track 1
+serve 8099 /api/roms/23/content/track02.raw?file_ids=233 track 2
+serve 8099 /api/roms/23/content/track03.bin?file_ids=234 track 3
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press right, cross
+expect game PPSA90120 within 30s
+expect file /data/homebrew/PPSA90120/args.txt contains flycast_libretro.so
+expect file /data/orion/romm/games/dc/Gale.m3u contains Gale/disc.gdi
+expect file /data/orion/romm/games/dc/Gale/disc.gdi contains track03.bin
+expect file /data/orion/romm/games/dc/Gale/track01.bin is track 1
+expect file /data/orion/romm/games/dc/Gale/track02.raw is track 2
+expect file /data/orion/romm/games/dc/Gale/track03.bin is track 3
+
+# Each disc in a folder of its own, its files called as the other's are: only their numbers and
+# their places tell them apart.
+test Brings two discs whose files have the same names
+serve 8099 /api/roms?platform_ids=2
+    {"items": [
+      {"id": 24, "platform_id": 2, "platform_fs_slug": "psx", "name": "Moss",
+       "fs_name": "Moss", "has_multiple_files": true, "fs_size_bytes": 200}
+    ], "total": 1}
+serve 8099 /api/roms/24
+    {"id": 24, "fs_name": "Moss", "files": [
+      {"id": 241, "file_name": "game.bin",
+       "full_path": "roms/psx/Moss/Disc 1/game.bin", "file_size_bytes": 6, "category": null},
+      {"id": 242, "file_name": "game.cue",
+       "full_path": "roms/psx/Moss/Disc 1/game.cue", "file_size_bytes": 68, "category": null},
+      {"id": 243, "file_name": "game.bin",
+       "full_path": "roms/psx/Moss/Disc 2/game.bin", "file_size_bytes": 6, "category": null},
+      {"id": 244, "file_name": "game.cue",
+       "full_path": "roms/psx/Moss/Disc 2/game.cue", "file_size_bytes": 68, "category": null}
+    ]}
+serve 8099 /api/roms/24/content/game.bin?file_ids=241 disc 1
+serve 8099 /api/roms/24/content/game.cue?file_ids=242
+    FILE "game.bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+serve 8099 /api/roms/24/content/game.bin?file_ids=243 disc 2
+serve 8099 /api/roms/24/content/game.cue?file_ids=244
+    FILE "game.bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press right, cross
+expect game PPSA90120 within 30s
+expect file /data/orion/romm/games/psx/Moss.m3u contains Moss/Disc 1/game.cue
+expect file /data/orion/romm/games/psx/Moss.m3u contains Moss/Disc 2/game.cue
+expect file /data/orion/romm/games/psx/Moss/Disc 1/game.bin is disc 1
+expect file /data/orion/romm/games/psx/Moss/Disc 2/game.bin is disc 2
+
+# A PC takes "VALE.BIN" for "vale.bin", and a console does not.
+test Gives a track the name that its sheet has for it
+serve 8099 /api/roms?platform_ids=2
+    {"items": [
+      {"id": 25, "platform_id": 2, "platform_fs_slug": "psx", "name": "Teal",
+       "fs_name": "Teal", "has_multiple_files": true, "fs_size_bytes": 80}
+    ], "total": 1}
+serve 8099 /api/roms/25
+    {"id": 25, "fs_name": "Teal", "files": [
+      {"id": 251, "file_name": "TEAL.BIN",
+       "full_path": "roms/psx/Teal/TEAL.BIN", "file_size_bytes": 10, "category": null},
+      {"id": 252, "file_name": "TEAL.CUE",
+       "full_path": "roms/psx/Teal/TEAL.CUE", "file_size_bytes": 68, "category": null}
+    ]}
+serve 8099 /api/roms/25/content/TEAL.BIN?file_ids=251 its image
+serve 8099 /api/roms/25/content/TEAL.CUE?file_ids=252
+    FILE "teal.bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press right, cross
+expect game PPSA90120 within 30s
+expect file /data/orion/romm/games/psx/Teal.m3u contains Teal/TEAL.CUE
+expect file /data/orion/romm/games/psx/Teal/teal.bin is its image
+
+# An older server names the files and has no numbers for them.
+test Takes the packed game from a server that cannot give its files
+serve 8099 /api/roms/21
+    {"id": 21, "fs_name": "Vale (USA)", "files": [
+      {"filename": "Vale (USA) (Track 1).bin", "size": "10"},
+      {"filename": "Vale (USA) (Track 2).bin", "size": "11"},
+      {"filename": "Vale (USA).cue", "size": "161"}
+    ]}
+serve 8099 /api/roms/21/content/Vale%20%28USA%29.zip all of it packed
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press right, cross
+expect request 8099 /api/roms/21/content/Vale%20%28USA%29.zip within 20s
+expect game PPSA90120 within 30s
+expect file /data/orion/romm/games/psx/Vale (USA)/Vale (USA).zip is all of it packed
+
+test Starts it the second time without the server
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press right, cross
+expect game PPSA90120 within 30s
+wait 4s
+close game
+expect app
+wait 6s
+press right, cross
+expect game PPSA90120 within 20s
+expect request 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%201%29.bin?file_ids=101 once
+expect request 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%202%29.bin?file_ids=102 once
+expect file /data/orion/romm/games/psx/Vale (USA)/Vale (USA) (Track 2).bin is music track
+
+# What has come so far is no game yet, and must not be taken for one at the next start.
+test Leaves no half disc behind when it is closed on the way
+serve 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%202%29.bin?file_ids=102 after 20s music track
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press right, cross
+expect request 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%202%29.bin?file_ids=102 within 20s
+wait 1s
+close app
+expect no file /data/orion/romm/games/psx/Vale (USA).m3u
+serve 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%202%29.bin?file_ids=102 music track
+start
+wait 8s
+press right
+wait 500ms
+picture the game is still on the server
+press cross
+expect game PPSA90120 within 30s
+expect file /data/orion/romm/games/psx/Vale (USA)/Vale (USA) (Track 1).bin is data track
+expect file /data/orion/romm/games/psx/Vale (USA)/Vale (USA) (Track 2).bin is music track
+expect no file /data/orion/romm/games/psx/Vale (USA)/Vale (USA) (Track 2).bin.part
+
+# A disc without its music would start and be silent, or stop in the middle.
+test Keeps nothing of a game that did not come whole
+serve 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%202%29.bin?file_ids=102 error 500
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press right, cross
+expect request 8099 /api/roms/21/content/Vale%20%28USA%29%20%28Track%202%29.bin?file_ids=102 within 20s
+wait 2s
+picture what it says
+expect no file /data/orion/romm/games/psx/Vale (USA).m3u
+expect no file /data/orion/romm/games/psx/Vale (USA)
+expect app
+
+test Deletes a game it brought with its folder
+start
+expect request 8099 /api/states within 30s
+wait 3s
+press right, cross
+expect game PPSA90120 within 30s
+wait 4s
+close game
+expect app
+wait 6s
+expect file /data/orion/romm/games/psx/Vale (USA).m3u
+# ORION opens on the first game of the tab again: one to the right is this one.
+press right
+wait 500ms
+picture the game is here
+# Options, Remove... (the last row), Delete...
+press options
+wait 500ms
+press up, cross
+wait 500ms
+picture what Remove offers
+press cross
+wait 700ms
+picture the question
+press right
+hold cross 4s
+expect file /mnt/usb0/psx/Amber.chd
+expect no file /data/orion/romm/games/psx/Vale (USA) within 20s
+expect no file /data/orion/romm/games/psx/Vale (USA).m3u
+wait 1s
+picture it is on the server again

@@ -1,0 +1,81 @@
+# The grey lines in menus, a heading or a folder's name, are passed over: up from the first row is
+# the last one. In ORION 1.3 the cursor stops on them, and Cross does nothing there: it fails all
+# three.
+#
+#   ps5test run <ORION's app folder> examples/orion/headings.ps5test
+include retroarch.txt
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Fen.gba
+copy files/game.bin to /mnt/usb0/gba/Kiln.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Fen.gba", "label": "Fen", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"}
+    ]}
+
+test Passes over the heading of ticked titles
+start
+expect file /data/orion/scan.txt contains titles=6
+# Options, Select several... (the third from the end), and Fen as well
+press options
+wait 500ms
+press up 3 times
+press cross
+wait 500ms
+press right, cross
+press options
+wait 500ms
+picture the first row under the heading
+# Up from there is the last row, Stop selecting.
+press up
+wait 500ms
+picture the last row
+press cross
+wait 500ms
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Fen.gba
+
+test Passes over the folder's name when a picture is chosen
+copy files/cover.png to /mnt/usb0/cover.png
+start
+expect file /data/orion/scan.txt contains titles=6
+# Options, Choose picture..., USB drive 1, and the last row there: the picture
+press options
+wait 500ms
+press down 8 times
+press cross
+wait 500ms
+picture the places
+press down, cross
+wait 500ms
+picture the folder
+press up
+wait 500ms
+picture the picture's row
+press cross
+# The name is ORION's own for Dune.
+expect file /data/orion/custom-art/rom-ed814d18eaf4.png
+wait 1s
+picture the new picture
+
+test Passes over the folder's name when music is chosen
+copy ${app}/assets/audio/music/open-strings.ogg to /mnt/usb0/tune.ogg
+start
+expect file /data/orion/scan.txt contains titles=6
+# Options, Choose music..., USB drive 1 (after the player's own two places), and the last row
+press options
+wait 500ms
+press down 11 times
+press cross
+wait 500ms
+picture the places
+press down 2 times
+press cross
+wait 500ms
+press up
+wait 500ms
+picture the music's row
+press cross
+expect file /data/orion/hover-music/rom-ed814d18eaf4.ogg is larger than 1MB

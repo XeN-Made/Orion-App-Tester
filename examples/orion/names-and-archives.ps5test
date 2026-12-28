@@ -1,5 +1,6 @@
 # Games with a # in their name, several games in one archive, and a folder with a dot in its
-# name. ORION 1.3 fails all but the last, later versions pass.
+# name. ORION 1.3 fails all but three: the digital Xbox 360 game, the ticked games and the number of
+# a set.
 #
 #   ps5test run <ORION's app folder> examples/orion/names-and-archives.ps5test
 include retroarch.txt
@@ -80,7 +81,7 @@ press cross
 wait 1s
 picture the question
 press right
-hold cross 2500ms
+hold cross 4s
 expect no file /mnt/usb0/gba/Set.zip
 expect file /mnt/usb0/gba/Dune.gba
 wait 1s
@@ -115,7 +116,7 @@ press cross
 wait 1s
 picture the question
 press right
-hold cross 2500ms
+hold cross 4s
 expect no file /mnt/usb0/gba/Dune.gba
 expect file /mnt/usb0/gba/Set.zip
 wait 1s
@@ -127,7 +128,7 @@ copy files/xbox360-game.bin to /mnt/usb0/xbox360/Mr. Lantern/584109AA/000D0000/F
 write /data/orion/library.json
     {
       "setup_done": true,
-      "whats_new_seen": "01.300.000",
+      "whats_new_seen": "${version}",
       "auto_art": false,
       "check_updates": false,
       "auto_update": false,
@@ -139,3 +140,54 @@ start
 expect file /data/orion/scan.txt contains titles=5
 press cross
 expect game PPSA50011 with Mr. Lantern/584109AA/000D0000/FEDCBA9876543210FEDCBA9876543210FEDCBA98 within 20s
+
+# Sets of DS games are numbered ("3055 - Fen"), and ORION leaves that number out. The year that a
+# title begins with is part of its name.
+test Keeps the year that a title begins with
+write /mnt/usb0/gb/1944 - Night Run (USA).gb
+    stand-in
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "rom_folders": [{"path": "/mnt/usb0/gb", "system": "Nintendo - Game Boy", "emulator": "retroarch"}],
+      "last_tab": "sys:Nintendo - Game Boy"
+    }
+start
+expect file /data/orion/scan.txt contains titles=4 within 30s
+wait 2s
+picture the title with its year
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/launch.txt contains 1944 - Night Run
+
+test Leaves out the number of a set
+write /mnt/usb0/nds/3055 - Fen (USA).nds
+    stand-in
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "rom_folders": [{"path": "/mnt/usb0/nds", "system": "Nintendo - Nintendo DS", "emulator": "retroarch"}],
+      "last_tab": "sys:Nintendo - Nintendo DS"
+    }
+start
+expect file /data/orion/scan.txt contains titles=4 within 30s
+wait 2s
+picture the title without the number
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/launch.txt contains Fen
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/nds/3055 - Fen (USA).nds

@@ -1,0 +1,311 @@
+# Games that are a folder and not one file. Deleting one takes all of its folder and nothing
+# beside it. ORION 1.3 erases the file that starts the game and leaves the rest on the drive.
+#
+#   ps5test run <ORION's app folder> examples/orion/game-folders.ps5test
+include console.txt
+game PPSA50011 PS5X360
+# Two folders with names that begin alike, and a game in one file.
+write /mnt/usb0/xbox360/Dune/default.xex XEX2
+write /mnt/usb0/xbox360/Dune/media/one/world.bin Sand
+write /mnt/usb0/xbox360/Dune/media/two/world.bin More sand
+write /mnt/usb0/xbox360/Dune 2/default.xex
+    XEX2
+write /mnt/usb0/xbox360/Dune 2/media/world.bin
+    Water
+size /mnt/usb0/xbox360/Kiln.iso 3GB
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Microsoft - Xbox 360"
+    }
+
+test Deletes all of an extracted game and nothing beside it
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture three games
+# Options, Remove... (the last row), Delete the game's folder...
+press options
+wait 500ms
+press up, cross
+wait 500ms
+picture what Remove offers
+press cross
+wait 700ms
+picture the question
+press right
+hold cross 4s
+expect no file /mnt/usb0/xbox360/Dune
+wait 1s
+picture two games
+expect file /mnt/usb0/xbox360/Dune 2/default.xex
+expect file /mnt/usb0/xbox360/Dune 2/media/world.bin
+expect file /mnt/usb0/xbox360/Kiln.iso
+press cross
+expect game PPSA50011 with /mnt/usb0/xbox360/Dune 2 within 20s
+
+test Lists the game again once its folder is back
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 700ms
+press right
+hold cross 4s
+expect no file /mnt/usb0/xbox360/Dune
+wait 1s
+write /mnt/usb0/xbox360/Dune/default.xex XEX2
+# Settings, Emulators, Scan for emulators
+press r3
+wait 500ms
+press r1 3 times
+press right, cross
+expect log emulators scanned again
+wait 1s
+press circle 2 times
+wait 1s
+picture three games again
+press left 2 times
+press cross
+expect game PPSA50011 with /mnt/usb0/xbox360/Dune/ within 20s
+
+test Deletes nothing when other games are in the folder
+# A game that lies loose among the others, called by the name of their folder. If ORION asked, as
+# it does for a folder of its own, these buttons would say yes.
+remove /mnt/usb0/xbox360/Dune
+write /mnt/usb0/xbox360/default.xex XEX2
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+press right 2 times
+wait 500ms
+picture the loose game
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 700ms
+picture what it says
+press right
+hold cross 4s
+wait 2s
+expect file /mnt/usb0/xbox360/default.xex
+expect file /mnt/usb0/xbox360/Dune 2/default.xex
+expect file /mnt/usb0/xbox360/Dune 2/media/world.bin
+expect file /mnt/usb0/xbox360/Kiln.iso
+
+test Deletes a folder with dots in its name
+write /mnt/usb0/xbox360/And then... Dune/default.xex
+    XEX2
+write /mnt/usb0/xbox360/And then... Dune/media/world.bin
+    Sand
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 700ms
+picture the question
+press right
+hold cross 4s
+wait 1s
+picture what it says
+expect no file /mnt/usb0/xbox360/And then... Dune
+expect file /mnt/usb0/xbox360/Dune/default.xex
+
+test Deletes folders and files that are ticked together
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+# Dune and Kiln, not Dune 2: Options, Select several... (the third row from the end)
+press options
+wait 500ms
+press up 3 times
+press cross
+wait 500ms
+press right 2 times
+press cross
+wait 500ms
+# Options, Delete... (the sixth row)
+press options
+wait 500ms
+picture two ticked
+press down 5 times
+press cross
+wait 700ms
+picture the question
+press right
+hold cross 4s
+expect no file /mnt/usb0/xbox360/Dune
+expect no file /mnt/usb0/xbox360/Kiln.iso
+wait 1s
+picture one game
+expect file /mnt/usb0/xbox360/Dune 2/default.xex
+expect file /mnt/usb0/xbox360/Dune 2/media/world.bin
+
+test Deletes a game from the Xbox store with its update
+remove /mnt/usb0/xbox360
+copy files/xbox360-game.bin to /mnt/usb0/xbox360/584109AA/000D0000/FEDCBA9876543210FEDCBA9876543210FEDCBA98
+write /mnt/usb0/xbox360/584109AA/000B0000/tu00000001 An update
+size /mnt/usb0/xbox360/Kiln.iso 3GB
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture the game from the store
+press right
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 700ms
+picture the question
+press right
+hold cross 4s
+expect no file /mnt/usb0/xbox360/584109AA
+expect file /mnt/usb0/xbox360/Kiln.iso
+
+test Deletes a PS3 disc's folder
+game PPSA99303 PS5SX3
+write /mnt/usb0/PS3/Fen/PS3_GAME/PARAM.SFO stand-in
+write /mnt/usb0/PS3/Fen/PS3_GAME/USRDIR/EBOOT.BIN stand-in
+write /mnt/usb0/PS3/Fen/PS3_DISC.SFB stand-in
+write /mnt/usb0/PS3/Fen 2/PS3_GAME/PARAM.SFO
+    stand-in
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "sys:Sony - PlayStation 3"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture two PS3 games
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 700ms
+picture the question
+press right
+hold cross 4s
+expect no file /mnt/usb0/PS3/Fen
+expect file /mnt/usb0/PS3/Fen 2/PS3_GAME/PARAM.SFO
+
+test Deletes an unpacked Wii U game
+game PPSA99360 PS5-ECAM
+write /mnt/usb0/wiiu/Moss/code/moss.rpx stand-in
+write /mnt/usb0/wiiu/Moss/content/world.bin stand-in
+write /mnt/usb0/wiiu/Moss/meta/meta.xml <menu/>
+write /mnt/usb0/wiiu/Reef/code/reef.rpx stand-in
+write /data/ps5cemu/ps5cemu.json {"gamesFolder": "/mnt/usb0/wiiu"}
+write /data/ps5cemu/library.json
+    {"wiiu": [
+      {"name": "Moss", "path": "/mnt/usb0/wiiu/Moss/code/moss.rpx", "titleId": "0005000010100001"},
+      {"name": "Reef", "path": "/mnt/usb0/wiiu/Reef/code/reef.rpx", "titleId": "0005000010100002"}
+    ]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "sys:Nintendo - Wii U"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture two Wii U games
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 700ms
+picture the question
+press right
+hold cross 4s
+expect no file /mnt/usb0/wiiu/Moss
+expect file /mnt/usb0/wiiu/Reef/code/reef.rpx
+
+test Leaves out a game whose folder is gone
+# PS5-ECAM's list still names Moss, whose folder was deleted: in ORION, or over FTP.
+game PPSA99360 PS5-ECAM
+remove /mnt/usb0/xbox360
+write /mnt/usb0/wiiu/Reef/code/reef.rpx stand-in
+write /data/ps5cemu/ps5cemu.json {"gamesFolder": "/mnt/usb0/wiiu"}
+write /data/ps5cemu/library.json
+    {"wiiu": [
+      {"name": "Moss", "path": "/mnt/usb0/wiiu/Moss/code/moss.rpx", "titleId": "0005000010100001"},
+      {"name": "Reef", "path": "/mnt/usb0/wiiu/Reef/code/reef.rpx", "titleId": "0005000010100002"}
+    ]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Nintendo - Wii U"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture only Reef
+press cross
+expect game PPSA99360 with /mnt/usb0/wiiu/Reef within 20s
+
+test Still lists the games of a drive that is not plugged in
+# The same list with nothing at all in the drive's place: its games are not deleted, only away.
+game PPSA99360 PS5-ECAM
+remove /mnt/usb0/xbox360
+write /data/ps5cemu/ps5cemu.json {"gamesFolder": "/mnt/usb0/wiiu"}
+write /data/ps5cemu/library.json
+    {"wiiu": [
+      {"name": "Moss", "path": "/mnt/usb0/wiiu/Moss/code/moss.rpx", "titleId": "0005000010100001"},
+      {"name": "Reef", "path": "/mnt/usb0/wiiu/Reef/code/reef.rpx", "titleId": "0005000010100002"}
+    ]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "last_tab": "sys:Nintendo - Wii U"
+    }
+start
+# ORION's own title is not counted: two apps, the emulators, and the two games.
+expect file /data/orion/scan.txt contains titles=6 within 30s
+wait 3s
+picture both games
+press cross
+wait 1s
+picture it asks for the drive
+expect no game for 3s

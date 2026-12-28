@@ -1,0 +1,63 @@
+# Games that somebody rebuilt or ported for the console. They come with title IDs of every kind,
+# and one can have the ID that an emulator has: what a title is called has to count as well.
+#
+#   ps5test run <ORION's app folder> examples/orion/homebrew-games.ps5test
+include console.txt
+
+test Lists and starts a game with an ID of another kind
+game LGSH00001 Long Harbor
+start
+expect file /data/orion/scan.txt contains titles=3
+wait 1s
+press right 2 times
+wait 500ms
+picture Long Harbor
+press cross
+expect game LGSH00001 within 20s
+
+# The ID of PS5SX2, a PS2 emulator, and a PS2 game on the drive. ORION 1.3 takes Stone Garden
+# for the emulator and lists the PS2 game, which nothing can play.
+test Takes no game for an emulator because of its ID
+game PPSA99203 Stone Garden
+size /mnt/usb0/PS2/Moss.iso 3GB
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "last_tab": "sys:Sony - PlayStation 2"
+    }
+start
+expect file /data/orion/scan.txt contains titles=3
+wait 2s
+picture no PS2 games
+# There is no emulator, so ORION opens on the first tab, where Stone Garden is the third title.
+press right 2 times
+wait 500ms
+picture Stone Garden
+press cross
+expect game PPSA99203 within 20s
+expect no file /data/PCSX2/logs/disc-launch.txt
+
+test Takes no game for an emulator because of a word in its name
+# "eCAM" and "Dolphin" are two of them, and PS5SX3 puts a tile of its own on the home screen for a
+# game, which is a copy of it.
+game PPSA90010 She Became Ten
+game PPSA90011 Dolphin Cove
+game PPSA90012 Moss
+write /data/homebrew/PPSA90012/PS5SX3Helper.elf stand-in
+write /data/homebrew/PPSA90012/ps5sx3-game-tile.txt Moss
+size /data/porpoise/games/Vale.iso 4GB
+copy files/ps3-param.sfo to /data/PS3ISO/Stone Moss/PS3_GAME/PARAM.SFO
+start
+expect file /data/orion/scan.txt within 30s
+wait 1s
+picture five titles and no emulated game
+press r3
+wait 500ms
+press r1 3 times
+press right, cross
+expect log emulators scanned again: 0 apps, 0 games

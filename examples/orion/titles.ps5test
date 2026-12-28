@@ -1,0 +1,71 @@
+# The names of games as their makers wrote them, and what ORION shows of them. Its letters are
+# those of the Latin languages, Greek and Russian.
+#
+# After the first test the pictures are the result: look at them. ORION 1.3 fails the first, has
+# question marks for a name or a part of it in the next two, and calls the images of the last one
+# "app0", "v1 02" and "PPSA91003".
+#
+#   ps5test run <ORION's app folder> examples/orion/titles.ps5test
+include console.txt
+
+test Shows a game's English name when its own is Japanese
+game PPSA90003 Star Harbor
+write /data/homebrew/PPSA90003/sce_sys/param.json
+    {
+      "titleId": "PPSA90003",
+      "contentVersion": "01.000.000",
+      "applicationCategoryType": 0,
+      "localizedParameters": {
+        "defaultLanguage": "ja-JP",
+        "ja-JP": {"titleName": "星の港"},
+        "en-US": {"titleName": "Star Harbor"}
+      }
+    }
+start
+expect file /data/orion/scan.txt contains titles=3
+wait 2s
+press right 2 times
+wait 500ms
+picture Star Harbor
+press cross
+expect game PPSA90003 within 20s
+expect message Close Star Harbor
+
+test Shows Greek, Russian and typographic letters
+# In this order: an accent written after its letter, wide letters, "II" as one sign, Greek and
+# Russian. None of them is a question mark.
+game PPSA90003 Café Élan
+game PPSA90004 Ｃｏｌｄ　Ｒｉｖｅｒ：Ｘ
+game PPSA90005 Moon Ⅱ
+game PPSA90006 Μικρός Κήπος
+game PPSA90007 Звёздный Порт
+start
+expect file /data/orion/scan.txt contains titles=7
+wait 2s
+picture seven names
+press right 6 times
+wait 500ms
+picture the last one
+
+test Shows those letters in the Pixel theme
+game PPSA90003 Café Élan
+game PPSA90004 Ｃｏｌｄ　Ｒｉｖｅｒ：Ｘ
+game PPSA90005 Moon Ⅱ
+game PPSA90006 Μικρός Κήπος
+game PPSA90007 Звёздный Порт
+write /data/orion/theme.json {"base": "pixel"}
+start
+expect file /data/orion/scan.txt contains titles=7
+wait 2s
+picture seven names
+
+test Names a disk image that says no more than its title ID
+# The first two have only what tools write beside the ID. The name of the third stands behind a
+# release group's.
+copy files/game.bin to /mnt/usb0/homebrew/PPSA91001-app0.ffpkg
+copy files/game.bin to /mnt/usb0/homebrew/PPSA91002_v1.02.exfat
+copy files/game.bin to /mnt/usb0/homebrew/[GRP]-PPSA91003-Stone_Garden.ffpkg
+start
+expect file /data/orion/scan.txt contains titles=5
+wait 2s
+picture two IDs and a name

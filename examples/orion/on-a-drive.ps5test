@@ -1,0 +1,66 @@
+# Apps and folders on a USB drive. ORION 1.3 fails the first test. The result of the second is
+# its last picture: look at it.
+#
+#   ps5test run <ORION's app folder> examples/orion/on-a-drive.ps5test
+include console.txt
+
+test Starts a game with a RetroArch on a USB drive
+# The console knows the title, as it does once ShadowMountPlus has listed it. Its folder is on the
+# drive, and there the helper leaves it which game to start.
+game PPSA90120 RetroArch
+remove /data/homebrew/PPSA90120
+write /mnt/usb0/homebrew/RetroArch/eboot.bin a stand-in
+write /mnt/usb0/homebrew/RetroArch/sce_sys/param.json
+    {
+      "titleId": "PPSA90120",
+      "contentVersion": "01.000.000",
+      "applicationCategoryType": 0,
+      "localizedParameters": {"defaultLanguage": "en-US", "en-US": {"titleName": "RetroArch"}}
+    }
+copy retroarch/cores to /mnt/usb0/homebrew/RetroArch/cores
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /mnt/usb0/homebrew/RetroArch/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "sys:Nintendo - Game Boy Advance"
+    }
+start
+expect file /data/orion/scan.txt contains titles=4
+wait 1s
+picture Dune
+press cross
+expect game PPSA90120 within 20s
+expect file /mnt/usb0/homebrew/RetroArch/args.txt contains /mnt/usb0/gba/Dune.gba
+
+test Leaves a computer's own folders out of a list of folders
+game PPSA90003 Copper Lake
+write /mnt/usb0/$RECYCLE.BIN/one.txt Windows
+write /mnt/usb0/System Volume Information/two.txt
+    Windows
+write /mnt/usb0/@eaDir/three.txt a NAS
+write /mnt/usb0/lost+found/four.txt Linux
+write /mnt/usb0/.Trashes/five.txt a Mac
+write /mnt/usb0/Pictures/six.txt the player's
+start
+expect file /data/orion/scan.txt contains titles=3
+wait 1s
+# Options, Choose picture..., USB drive 1
+press options
+wait 500ms
+press down 7 times
+picture the row in the menu
+press cross
+wait 500ms
+picture the places
+press down, cross
+wait 700ms
+picture only Pictures

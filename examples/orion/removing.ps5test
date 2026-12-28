@@ -1,0 +1,98 @@
+# A game taken off the home screen or deleted. ORION leaves that to ShadowMountPlus, a program of
+# its own that answers on port 10101, and closes for it: a helper asks, and opens ORION again.
+# Here the test answers in its place.
+#
+# ORION 1.3 fails the last two: it gives a delete up when one question has no answer, and it says
+# why in English.
+#
+#   ps5test run <ORION's app folder> examples/orion/removing.ps5test
+include console.txt
+
+test Takes a game off the home screen once ShadowMountPlus is ready
+# For some seconds after ORION has closed it still counts as an open game.
+serve 10101 /api/v1/games/uninstall
+    {"status": 1, "error": "a game is active or awaiting exit", "error_reason": "game_active"}
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Options, Remove... (the last row), Remove from home screen..., Remove
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 500ms
+picture the question
+press right, cross
+expect closed
+expect request 10101 /api/v1/games/uninstall
+wait 3s
+expect no message Could not remove
+serve 10101 /api/v1/games/uninstall {"status": 0}
+expect message Blue Harbor left the home screen
+expect app
+wait 2s
+picture Blue Harbor is hidden
+expect file /data/orion/library.json contains PPSA90001
+expect file /data/homebrew/PPSA90001/eboot.bin
+
+test Goes on with a delete that ShadowMountPlus is silent about for a while
+serve 10101 /api/v1/games/delete {"status": 0}
+serve 10101 /api/v1/games/uninstall {"status": 0}
+serve 10101 /api/v1/games/storage/status
+    {"status": 0, "active": true, "processed_bytes": 2000, "total_bytes": 10000}
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Options, Remove..., Delete from the console..., and Cross held on the red button
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press down, cross
+wait 500ms
+picture the question
+press right
+hold cross 4s
+expect closed
+expect message Deleting Blue Harbor: 20%
+serve 10101 /api/v1/games/storage/status error 503
+wait 4s
+expect no message Could not remove
+remove /data/homebrew/PPSA90001
+serve 10101 /api/v1/games/storage/status {"status": 0, "active": false}
+expect message Deleted Blue Harbor
+expect app
+wait 2s
+picture Ember Valley is left
+
+test Says in the player's language why a game could not be deleted
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "language": "de",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false
+    }
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press down, cross
+wait 500ms
+picture the question
+# In German the red button is below the other one, not beside it.
+press down
+hold cross 4s
+expect closed
+# Nothing answers on port 10101.
+expect message ShadowMountPlus hat nicht geantwortet
+expect app
+wait 2s
+picture why Blue Harbor is still there

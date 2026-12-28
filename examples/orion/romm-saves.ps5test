@@ -1,0 +1,223 @@
+# Saves between a RomM server and RetroArch: a player goes on here with what they played on another
+# device. Before a game starts, ORION brings RomM's save of it where that is newer than the
+# console's, and keeps the console's own beside it. The server is played by the test. Whatever goes
+# wrong on the way, the save that the console had must still be there.
+#
+# ORION 1.3 goes by the dates alone and fails "Brings one save only once". It also takes an empty
+# save, and does not continue from a state of the server's.
+#
+#   ps5test run <ORION's app folder> examples/orion/romm-saves.ps5test
+include retroarch.txt
+write /data/orion/keys.txt
+    romm_url = http://${address}:8099
+    romm_token = test-token
+serve 8099 /api/platforms
+    [{"id": 1, "slug": "gba", "fs_slug": "gba", "name": "gba", "rom_count": 1}]
+serve 8099 /api/roms?platform_ids=1
+    {"items": [
+      {"id": 7, "platform_id": 1, "platform_fs_slug": "gba", "name": "Dune",
+       "fs_name": "Dune.gba", "fs_size_bytes": 8}
+    ], "total": 1}
+serve 8099 /api/states []
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+
+# The newest one of all is another core's, which mGBA may not read.
+test Brings a newer save and keeps the console's own beside it
+write /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm the console's own save
+serve 8099 /api/saves
+    [{"id": 31, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 22,
+      "updated_at": "2098-01-01T10:00:00.123456Z"},
+     {"id": 32, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 28,
+      "updated_at": "2099-01-01T10:00:00.123456Z"},
+     {"id": 33, "rom_id": 7, "emulator": "gpsp", "file_name": "Dune.srm", "file_size_bytes": 22,
+      "updated_at": "2099-06-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/31/content an older save of there
+serve 8099 /api/saves/32/content the save of another device
+serve 8099 /api/saves/33/content a save of another core
+start
+expect file /data/orion/romm-saves.tsv contains Dune.srm within 30s
+wait 2s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is the save of another device
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm.orion-backup is the console's own save
+expect no file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm.orion-new
+
+test Leaves a save alone that is newer than the server's
+write /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm the console's own save
+serve 8099 /api/saves
+    [{"id": 31, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 28,
+      "updated_at": "2021-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/31/content the save of another device
+start
+expect file /data/orion/romm-saves.tsv contains Dune.srm within 30s
+wait 2s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is the console's own save
+expect no file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm.orion-backup
+
+test Keeps the console's save when the server's does not come
+write /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm the console's own save
+serve 8099 /api/saves
+    [{"id": 31, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 28,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/31/content error 500
+start
+expect file /data/orion/romm-saves.tsv contains Dune.srm within 30s
+wait 2s
+press cross
+expect request 8099 /api/saves/31/content
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is the console's own save
+expect no file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm.orion-new
+
+# ORION 1.3 put the console's save aside before the other had come. Closed just then, the game had
+# none any more.
+test Gives a game back the save that an older ORION had put aside
+write /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm.orion-backup the console's own save
+serve 8099 /api/saves
+    [{"id": 31, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 28,
+      "updated_at": "2021-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/31/content the save of another device
+start
+expect file /data/orion/romm-saves.tsv contains Dune.srm within 30s
+wait 2s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is the console's own save
+
+# A console that is not online may have a clock that is days or years behind. By its dates the
+# server's save stays the newer one however much is played after it came.
+test Brings one save only once
+write /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm the console's own save
+serve 8099 /api/saves
+    [{"id": 31, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 28,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/31/content the save of another device
+start
+expect file /data/orion/romm-saves.tsv contains Dune.srm within 30s
+wait 2s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is the save of another device
+# The player goes on from there, and RetroArch writes the save.
+write /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm what was played after that
+wait 4s
+close game
+expect app
+wait 3s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is what was played after that
+
+# The one that was played here must not be pushed out by those that come after it.
+test Keeps the console's own save when a second one comes
+write /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm the console's own save
+serve 8099 /api/saves
+    [{"id": 31, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 21,
+      "updated_at": "2098-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/31/content a first save of there
+serve 8099 /api/saves/32/content a second save of there
+start
+expect file /data/orion/romm-saves.tsv contains 2098-01-01 within 30s
+wait 2s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is a first save of there
+# The game is closed again without a word played, and there goes on.
+serve 8099 /api/saves
+    [{"id": 32, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 22,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+wait 4s
+close game
+expect app
+expect file /data/orion/romm-saves.tsv contains 2099-01-01 within 40s
+wait 1s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is a second save of there
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm.orion-backup is the console's own save
+
+# A game that starts from an empty save starts from its beginning.
+test Keeps the console's save when an empty one comes
+write /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm the console's own save
+serve 8099 /api/saves
+    [{"id": 31, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 0,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/31/content
+start
+expect file /data/orion/romm-saves.tsv within 30s
+wait 3s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is the console's own save
+
+# The server says how large it is, and nothing comes.
+test Keeps the console's save when the server's turns out to be empty
+write /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm the console's own save
+serve 8099 /api/saves
+    [{"id": 31, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.srm", "file_size_bytes": 26,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/saves/31/content
+start
+expect file /data/orion/romm-saves.tsv contains Dune.srm within 30s
+wait 2s
+press cross
+expect request 8099 /api/saves/31/content within 20s
+wait 1500ms
+picture what it says
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm is the console's own save
+expect no file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm.orion-new
+expect no file /data/homebrew/PPSA90120/savefiles/mGBA/Dune.srm.orion-backup
+
+test Continues from the state that was made here last
+serve 8099 /api/saves []
+serve 8099 /api/states
+    [{"id": 41, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.state", "file_size_bytes": 25,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/states/41/content a state of another device
+start
+expect file /data/orion/romm-saves.tsv contains Dune.state within 30s
+wait 2s
+# Options, Continue from the last save state (the second row)
+press options
+wait 500ms
+press down, cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savestates/mGBA/Dune.state.auto is a state of another device
+# The player goes on from there and makes a state of their own.
+wait 4s
+write /data/homebrew/PPSA90120/savestates/mGBA/Dune.state1 what was played after that
+wait 1s
+close game
+expect app
+wait 3s
+press options
+wait 500ms
+picture the menu
+press down, cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savestates/mGBA/Dune.state.auto is what was played after that
+
+# RetroArch can write one by itself as it closes: where the player left off.
+test Keeps the console's automatic state beside the one that comes
+write /data/homebrew/PPSA90120/savestates/mGBA/Dune.state.auto where the player left off here
+serve 8099 /api/saves []
+serve 8099 /api/states
+    [{"id": 41, "rom_id": 7, "emulator": "mgba", "file_name": "Dune.state", "file_size_bytes": 25,
+      "updated_at": "2099-01-01T10:00:00.123456Z"}]
+serve 8099 /api/states/41/content a state of another device
+start
+expect file /data/orion/romm-saves.tsv contains Dune.state within 30s
+wait 2s
+# Options, Continue from the last save state (the second row)
+press options
+wait 500ms
+press down, cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/savestates/mGBA/Dune.state.auto is a state of another device
+expect file /data/homebrew/PPSA90120/savestates/mGBA/Dune.state.auto.orion-backup is where the player left off here

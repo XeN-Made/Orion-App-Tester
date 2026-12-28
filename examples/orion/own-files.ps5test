@@ -1,0 +1,130 @@
+# Themes, languages and music of the player's own.
+#
+# ORION 1.3 fails the first two tests. It passes the third by chance: its cursor stops on the grey
+# lines of a menu, so that the same steps end in another folder.
+#
+#   ps5test run <ORION's app folder> examples/orion/own-files.ps5test
+include console.txt
+
+test Keeps a saved theme when another one is saved
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Settings, Appearance, Save as new theme (the last row but one)
+press r3
+wait 500ms
+press r1 7 times
+press right
+wait 300ms
+press down 60 times
+press up
+wait 500ms
+picture Save as new theme
+press cross
+wait 700ms
+picture the name
+press options
+expect file /data/orion/themes/my-theme.json
+wait 1s
+picture the first theme
+press down 60 times
+press up
+press cross
+wait 700ms
+press options
+expect file /data/orion/themes/my-theme-2.json
+expect file /data/orion/themes/my-theme.json
+wait 1s
+picture the second theme
+
+# "Use the sky" takes the rows about the picture away, the one just pressed with them. The cursor
+# has to go to a row where one press more does no harm, and not to "Restore the ORION look".
+test Keeps the look when Cross is pressed twice on Use the sky
+write /data/orion/theme.json {"base": "pixel"}
+copy files/background.png to /data/orion/background.png
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+press r3
+wait 500ms
+press r1 7 times
+press right
+wait 300ms
+press down 60 times
+press up 2 times
+wait 500ms
+picture Use the sky
+press cross
+expect no file /data/orion/background.png
+wait 500ms
+picture the sky is back
+press cross
+wait 1s
+picture one press more
+expect file /data/orion/theme.json contains pixel
+
+# ORION's start screen waits for the player's own background. Here none is to come: the file is a
+# text, or a picture that was cut off on its way to the console.
+test Opens although the background is no picture
+write /data/orion/background.png This is a text.
+start
+expect file /data/orion/scan.txt contains titles=2
+expect file /data/orion/boot.txt contains first frame shown
+wait 1s
+picture the sky in its place
+press cross
+expect game PPSA90001 within 20s
+
+test Says what is wrong with a file only as long as it is
+write /data/orion/themes/broken.json { "name": "Broken",
+write /data/orion/lang/broken.lang no quotes here
+start
+expect file /data/orion/themes.txt contains broken
+expect file /data/orion/languages.txt contains broken
+close app
+remove /data/orion/themes/broken.json
+remove /data/orion/lang/broken.lang
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+expect no file /data/orion/themes.txt
+expect no file /data/orion/languages.txt
+
+test Takes no file for music that is none
+write /mnt/usb0/tune.ogg a tune
+start
+expect file /data/orion/scan.txt contains titles=2
+wait 1s
+# Options, Choose music..., USB drive 1 (after the player's own two places), and the last row
+press options
+wait 500ms
+press down 10 times
+wait 500ms
+picture the row in the menu
+press cross
+wait 500ms
+press down 2 times
+press cross
+wait 500ms
+press up
+wait 500ms
+picture the file's row
+press cross
+wait 1s
+picture why not
+expect no file /data/orion/hover-music/PPSA90001.ogg
+
+# A comma too many, as an editor leaves one. ORION starts without these files, and keeps each of
+# them beside itself before it writes its own.
+test Keeps settings that it cannot read
+write /data/orion/library.json {"setup_done": true, "tabs": [{"id": "t1", "name": "Couch"},]}
+write /data/orion/theme.json {"base": "paper",}
+write /data/orion/favourites.json []
+write /data/orion/shares.json {"shares": [{"id": "s1", "server": "127.0.0.1",}]}
+start
+expect file /data/orion/library.json.unread is {"setup_done": true, "tabs": [{"id": "t1", "name": "Couch"},]}
+expect file /data/orion/theme.json.unread is {"base": "paper",}
+expect file /data/orion/favourites.json.unread is []
+expect file /data/orion/shares.json.unread is {"shares": [{"id": "s1", "server": "127.0.0.1",}]}
+wait 2s
+picture what it says

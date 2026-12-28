@@ -19,7 +19,7 @@ picture English
 
 test Shows the whole menu in German
 write /data/orion/library.json
-    {"setup_done": true, "whats_new_seen": "01.300.000", "auto_art": false,
+    {"setup_done": true, "whats_new_seen": "${version}", "auto_art": false,
      "check_updates": false, "auto_update": false, "title_music": false, "language": "de",
      "last_tab": "sys:Nintendo - Game Boy Advance"}
 start
@@ -30,7 +30,7 @@ picture German
 
 test Shows the whole menu in Hungarian
 write /data/orion/library.json
-    {"setup_done": true, "whats_new_seen": "01.300.000", "auto_art": false,
+    {"setup_done": true, "whats_new_seen": "${version}", "auto_art": false,
      "check_updates": false, "auto_update": false, "title_music": false, "language": "hu",
      "last_tab": "sys:Nintendo - Game Boy Advance"}
 start
@@ -66,7 +66,7 @@ picture Brutal
 test Shows the whole menu in Hungarian in the Pixel theme
 # The widest of them.
 write /data/orion/library.json
-    {"setup_done": true, "whats_new_seen": "01.300.000", "auto_art": false,
+    {"setup_done": true, "whats_new_seen": "${version}", "auto_art": false,
      "check_updates": false, "auto_update": false, "title_music": false, "language": "hu",
      "last_tab": "sys:Nintendo - Game Boy Advance"}
 write /data/orion/theme.json {"base": "pixel"}

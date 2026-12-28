@@ -1,0 +1,502 @@
+# Every system's case in the Cases view, closed and open: is it that system's case, and does its
+# own disc or cartridge lie in it? For the eye: the tests pass whatever the pictures show. The Game
+# Boy shares a tab with the Game Boy Color.
+#
+#   ps5test run <ORION's app folder> examples/orion/systems.ps5test
+include retroarch.txt
+write /data/homebrew/PPSA90120/content/gba/Dune.gba stand-in
+write /data/homebrew/PPSA90120/content/gbc/Dune.gbc stand-in
+write /data/homebrew/PPSA90120/content/nds/Dune.nds stand-in
+write /data/homebrew/PPSA90120/content/n3ds/Dune.3ds stand-in
+write /data/homebrew/PPSA90120/content/n64/Dune.z64 stand-in
+write /data/homebrew/PPSA90120/content/nes/Dune.nes stand-in
+write /data/homebrew/PPSA90120/content/fds/Dune.fds stand-in
+write /data/homebrew/PPSA90120/content/snes/Dune.sfc stand-in
+write /data/homebrew/PPSA90120/content/gc/Dune.iso stand-in
+write /data/homebrew/PPSA90120/content/wii/Dune.iso stand-in
+write /data/homebrew/PPSA90120/content/wiiu/Dune.wua stand-in
+write /data/homebrew/PPSA90120/content/switch/Dune.nsp stand-in
+write /data/homebrew/PPSA90120/content/virtualboy/Dune.vb stand-in
+write /data/homebrew/PPSA90120/content/pokemini/Dune.min stand-in
+write /data/homebrew/PPSA90120/content/psx/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/ps2/Dune.iso stand-in
+write /data/homebrew/PPSA90120/content/psp/Dune.iso stand-in
+write /data/homebrew/PPSA90120/content/ps3/Dune.iso stand-in
+write /data/homebrew/PPSA90120/content/psvita/Dune.vpk stand-in
+write /data/homebrew/PPSA90120/content/xbox/Dune.iso stand-in
+write /data/homebrew/PPSA90120/content/xbox360/Dune.iso stand-in
+write /data/homebrew/PPSA90120/content/genesis/Dune.md stand-in
+write /data/homebrew/PPSA90120/content/mastersystem/Dune.sms stand-in
+write /data/homebrew/PPSA90120/content/segacd/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/dreamcast/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/gamegear/Dune.gg stand-in
+write /data/homebrew/PPSA90120/content/saturn/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/sega32x/Dune.32x stand-in
+write /data/homebrew/PPSA90120/content/naomi/Dune.zip stand-in
+write /data/homebrew/PPSA90120/content/sg-1000/Dune.sg stand-in
+write /data/homebrew/PPSA90120/content/pcengine/Dune.pce stand-in
+write /data/homebrew/PPSA90120/content/supergrafx/Dune.sgx stand-in
+write /data/homebrew/PPSA90120/content/pcenginecd/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/pcfx/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/ngpc/Dune.ngc stand-in
+write /data/homebrew/PPSA90120/content/ngp/Dune.ngp stand-in
+write /data/homebrew/PPSA90120/content/neogeocd/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/fbneo/Dune.zip stand-in
+write /data/homebrew/PPSA90120/content/3do/Dune.chd stand-in
+write /data/homebrew/PPSA90120/content/wonderswancolor/Dune.wsc stand-in
+write /data/homebrew/PPSA90120/content/wonderswan/Dune.ws stand-in
+write /data/homebrew/PPSA90120/content/c64/Dune.d64 stand-in
+write /data/homebrew/PPSA90120/content/amiga/Dune.adf stand-in
+
+test Shows the cases from 32X to Master System
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": true,
+      "ask_player": false,
+      "view": "cases",
+      "last_tab": "sys:Sega - 32X"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture 32X
+include open-case.txt
+picture 32X, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture 3DO
+include open-case.txt
+picture 3DO, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture 3DS
+include open-case.txt
+picture 3DS, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Amiga
+include open-case.txt
+picture Amiga, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Arcade
+include open-case.txt
+picture Arcade, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture C64
+include open-case.txt
+picture C64, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture DS
+include open-case.txt
+picture DS, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Dreamcast
+include open-case.txt
+picture Dreamcast, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture FDS
+include open-case.txt
+picture FDS, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture GBA
+include open-case.txt
+picture GBA, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture GBC
+include open-case.txt
+picture GBC, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Game Gear
+include open-case.txt
+picture Game Gear, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Genesis
+include open-case.txt
+picture Genesis, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Master System
+include open-case.txt
+picture Master System, open
+
+test Shows the cases from N64 to PSP
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": true,
+      "ask_player": false,
+      "view": "cases",
+      "last_tab": "sys:Nintendo - Nintendo 64"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture N64
+include open-case.txt
+picture N64, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture NES
+include open-case.txt
+picture NES, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture NGC
+include open-case.txt
+picture NGC, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture NGP
+include open-case.txt
+picture NGP, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture NGPC
+include open-case.txt
+picture NGPC, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Naomi
+include open-case.txt
+picture Naomi, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Neo Geo CD
+include open-case.txt
+picture Neo Geo CD, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture PC Engine
+include open-case.txt
+picture PC Engine, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture PC-FX
+include open-case.txt
+picture PC-FX, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture PS Vita
+include open-case.txt
+picture PS Vita, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture PS1
+include open-case.txt
+picture PS1, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture PS2
+include open-case.txt
+picture PS2, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture PS3
+include open-case.txt
+picture PS3, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture PSP
+include open-case.txt
+picture PSP, open
+
+test Shows the cases from Pokemon Mini to Xbox 360
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": true,
+      "ask_player": false,
+      "view": "cases",
+      "last_tab": "sys:Nintendo - Pokemon Mini"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture Pokemon Mini
+include open-case.txt
+picture Pokemon Mini, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture SG-1000
+include open-case.txt
+picture SG-1000, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture SNES
+include open-case.txt
+picture SNES, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Saturn
+include open-case.txt
+picture Saturn, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Sega CD
+include open-case.txt
+picture Sega CD, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture SuperGrafx
+include open-case.txt
+picture SuperGrafx, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Switch
+include open-case.txt
+picture Switch, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture TurboGrafx-CD
+include open-case.txt
+picture TurboGrafx-CD, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Virtual Boy
+include open-case.txt
+picture Virtual Boy, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Wii
+include open-case.txt
+picture Wii, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Wii U
+include open-case.txt
+picture Wii U, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture WonderSwan
+include open-case.txt
+picture WonderSwan, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture WonderSwan C
+include open-case.txt
+picture WonderSwan C, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Xbox
+include open-case.txt
+picture Xbox, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Xbox 360
+include open-case.txt
+picture Xbox 360, open
+
+test Shows the cases of systems that only a playlist names
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": true,
+      "ask_player": false,
+      "view": "cases",
+      "last_tab": "sys:Atari - 2600"
+    }
+write /mnt/usb0/roms/2600/Dune.a26 stand-in
+write /data/homebrew/PPSA90120/playlists/Atari - 2600.lpl
+    {"items": [{"path": "/mnt/usb0/roms/2600/Dune.a26", "label": "Dune", "db_name": "Atari - 2600.lpl"}]}
+write /mnt/usb0/roms/CPC/Dune.dsk stand-in
+write /data/homebrew/PPSA90120/playlists/Amstrad - CPC.lpl
+    {"items": [{"path": "/mnt/usb0/roms/CPC/Dune.dsk", "label": "Dune", "db_name": "Amstrad - CPC.lpl"}]}
+write /mnt/usb0/roms/ColecoVision/Dune.col stand-in
+write /data/homebrew/PPSA90120/playlists/Coleco - ColecoVision.lpl
+    {"items": [{"path": "/mnt/usb0/roms/ColecoVision/Dune.col", "label": "Dune", "db_name": "Coleco - ColecoVision.lpl"}]}
+write /mnt/usb0/roms/DOS/Dune.zip stand-in
+write /data/homebrew/PPSA90120/playlists/DOS.lpl
+    {"items": [{"path": "/mnt/usb0/roms/DOS/Dune.zip", "label": "Dune", "db_name": "DOS.lpl"}]}
+write /mnt/usb0/roms/Lynx/Dune.lnx stand-in
+write /data/homebrew/PPSA90120/playlists/Atari - Lynx.lpl
+    {"items": [{"path": "/mnt/usb0/roms/Lynx/Dune.lnx", "label": "Dune", "db_name": "Atari - Lynx.lpl"}]}
+write /mnt/usb0/roms/MAME/Dune.zip stand-in
+write /data/homebrew/PPSA90120/playlists/MAME.lpl
+    {"items": [{"path": "/mnt/usb0/roms/MAME/Dune.zip", "label": "Dune", "db_name": "MAME.lpl"}]}
+write /mnt/usb0/roms/ST/Dune.st stand-in
+write /data/homebrew/PPSA90120/playlists/Atari - ST.lpl
+    {"items": [{"path": "/mnt/usb0/roms/ST/Dune.st", "label": "Dune", "db_name": "Atari - ST.lpl"}]}
+write /mnt/usb0/roms/ScummVM/Dune.scummvm stand-in
+write /data/homebrew/PPSA90120/playlists/ScummVM.lpl
+    {"items": [{"path": "/mnt/usb0/roms/ScummVM/Dune.scummvm", "label": "Dune", "db_name": "ScummVM.lpl"}]}
+write /mnt/usb0/roms/ZX Spectrum/Dune.tap stand-in
+write /data/homebrew/PPSA90120/playlists/Sinclair - ZX Spectrum.lpl
+    {"items": [{"path": "/mnt/usb0/roms/ZX Spectrum/Dune.tap", "label": "Dune", "db_name": "Sinclair - ZX Spectrum.lpl"}]}
+write /data/homebrew/PPSA90120/cores/many_libretro.so stand-in
+write /data/homebrew/PPSA90120/cores/many_libretro.info
+    display_name = "Many systems (stand-in)"
+    supported_extensions = "a26|col|dsk|lnx|scummvm|st|tap|zip"
+    database = "Atari - 2600|Amstrad - CPC|Coleco - ColecoVision|DOS|Atari - Lynx|MAME|Atari - ST|ScummVM|Sinclair - ZX Spectrum"
+remove /data/homebrew/PPSA90120/content
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture 2600
+include open-case.txt
+picture 2600, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture CPC
+include open-case.txt
+picture CPC, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture ColecoVision
+include open-case.txt
+picture ColecoVision, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture DOS
+include open-case.txt
+picture DOS, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture Lynx
+include open-case.txt
+picture Lynx, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture MAME
+include open-case.txt
+picture MAME, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture ST
+include open-case.txt
+picture ST, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture ScummVM
+include open-case.txt
+picture ScummVM, open
+press circle
+wait 800ms
+press r2
+wait 1s
+picture ZX Spectrum
+include open-case.txt
+picture ZX Spectrum, open

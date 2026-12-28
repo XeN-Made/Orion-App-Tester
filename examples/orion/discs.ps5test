@@ -1,0 +1,190 @@
+# Games that are more than one file. A sheet (.cue) names a disc's tracks: the disc is one game,
+# and the sheet is what starts. A list (.m3u) names a game's discs. RetroArch plays them here, and
+# ORION opens on the PlayStation's tab with its first game in focus.
+#
+#   ps5test run <ORION's app folder> examples/orion/discs.ps5test
+include retroarch.txt
+write /data/homebrew/PPSA90120/cores/swanstation_libretro.so a stand-in
+write /data/homebrew/PPSA90120/cores/swanstation_libretro.info
+    display_name = "SwanStation"
+    corename = "SwanStation"
+    database = "Sony - PlayStation"
+    supported_extensions = "exe|cue|bin|img|iso|chd|pbp|ecm|mds|m3u"
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "rom_folders": [{"path": "/mnt/usb0/psx", "system": "Sony - PlayStation", "emulator": "retroarch"}],
+      "last_tab": "sys:Sony - PlayStation"
+    }
+
+# The image alone would play without the disc's music.
+test Starts a disc from its sheet and not from its image
+write /mnt/usb0/psx/Fen.bin the image
+write /mnt/usb0/psx/Fen.cue
+    FILE "Fen.bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+start
+expect file /data/orion/scan.txt contains titles=4 within 30s
+wait 3s
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/args.txt contains /mnt/usb0/psx/Fen.cue
+
+# With "Every version of a game" on, each file used to be a tile. Three apps, Fen, Moor and Reed.
+test Shows a disc of several tracks once
+write /mnt/usb0/psx/Fen.chd a disc in one file
+write /mnt/usb0/psx/Moor (Track 1).bin
+    a track
+write /mnt/usb0/psx/Moor (Track 2).bin
+    a track
+write /mnt/usb0/psx/Moor (Track 3).bin
+    a track
+write /mnt/usb0/psx/Moor.cue
+    FILE "Moor (Track 1).bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+    FILE "Moor (Track 2).bin" BINARY
+      TRACK 02 AUDIO
+        INDEX 01 00:00:00
+    FILE "Moor (Track 3).bin" BINARY
+      TRACK 03 AUDIO
+        INDEX 01 00:00:00
+# Its files have names of their own, which only the sheet explains.
+write /mnt/usb0/psx/r-data.bin a track
+write /mnt/usb0/psx/r-music.bin a track
+write /mnt/usb0/psx/Reed.cue
+    FILE "r-data.bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+    FILE "r-music.bin" BINARY
+      TRACK 02 AUDIO
+        INDEX 01 00:00:00
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "every_version": true,
+      "rom_folders": [{"path": "/mnt/usb0/psx", "system": "Sony - PlayStation", "emulator": "retroarch"}],
+      "last_tab": "sys:Sony - PlayStation"
+    }
+start
+expect file /data/orion/scan.txt contains titles=6 within 30s
+wait 3s
+picture three discs
+press right
+wait 300ms
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/args.txt contains /mnt/usb0/psx/Moor.cue
+
+# The star was given to the image's tile, which was the one there was. rom-622c7a488b35 is
+# /mnt/usb0/psx/Fen.bin.
+test Keeps the star of a disc whose image was the game before
+write /mnt/usb0/psx/Fen.bin the image
+write /mnt/usb0/psx/Fen.cue
+    FILE "Fen.bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+write /data/orion/favourites.json
+    {"favourites": ["rom-622c7a488b35"]}
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "rom_folders": [{"path": "/mnt/usb0/psx", "system": "Sony - PlayStation", "emulator": "retroarch"}],
+      "last_tab": "favourites"
+    }
+start
+expect file /data/orion/scan.txt within 30s
+wait 3s
+picture the starred disc
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/args.txt contains /mnt/usb0/psx/Fen.cue
+close game
+start
+wait 3s
+expect file /data/orion/favourites.json contains rom-622c7a488b35
+
+# RetroArch changes the discs of a list while the game runs. The list comes first and is what
+# starts. Its discs stay beside it: a save has the name of the file its game was started with.
+# The picture shows "Vale", "Vale (Disc 1)" and "Vale (Disc 2)".
+test Starts a game on several discs from its list
+write /mnt/usb0/psx/Vale (Disc 1).chd
+    a disc
+write /mnt/usb0/psx/Vale (Disc 2).chd
+    a disc
+write /mnt/usb0/psx/Vale.m3u
+    Vale (Disc 1).chd
+    Vale (Disc 2).chd
+start
+expect file /data/orion/scan.txt contains titles=6 within 30s
+wait 3s
+picture a list and its discs
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/args.txt contains /mnt/usb0/psx/Vale.m3u
+
+# The result is the picture: the names have to tell the two discs apart.
+test Tells the discs of a game without a list apart
+write /mnt/usb0/psx/Reed (Disc 1).chd
+    a disc
+write /mnt/usb0/psx/Reed (Disc 2).chd
+    a disc
+start
+expect file /data/orion/scan.txt contains titles=5 within 30s
+wait 3s
+picture two discs of Reed
+
+# Options, Remove..., Delete the game file..., then Cross held down.
+test Deletes a disc with all of its tracks
+write /mnt/usb0/psx/Moor (Track 1).bin
+    a track
+write /mnt/usb0/psx/Moor (Track 2).bin
+    a track
+write /mnt/usb0/psx/Moor.cue
+    FILE "Moor (Track 1).bin" BINARY
+      TRACK 01 MODE2/2352
+        INDEX 01 00:00:00
+    FILE "Moor (Track 2).bin" BINARY
+      TRACK 02 AUDIO
+        INDEX 01 00:00:00
+write /mnt/usb0/psx/Moor Tales.bin
+    another game
+start
+expect file /data/orion/scan.txt contains titles=5 within 30s
+wait 3s
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 700ms
+picture the question
+press right
+wait 300ms
+hold cross 4s
+expect no file /mnt/usb0/psx/Moor.cue within 10s
+expect no file /mnt/usb0/psx/Moor (Track 1).bin within 5s
+expect no file /mnt/usb0/psx/Moor (Track 2).bin within 5s
+expect file /mnt/usb0/psx/Moor Tales.bin

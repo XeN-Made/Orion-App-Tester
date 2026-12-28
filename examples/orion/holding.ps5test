@@ -1,0 +1,179 @@
+# What a button does that is held down. Circle closes the screen that is open and nothing else;
+# held in the library itself, it closes ORION. Right on the way into a page of Settings, and Left
+# on the way back in the setup, change no row there.
+#
+# ORION 1.3 closes itself in the first five tests. In the one with Right it sorts the library by
+# another order and moves the box art to another folder.
+#
+#   ps5test run <ORION's app folder> examples/orion/holding.ps5test
+include retroarch.txt
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+
+test Closes only a game's details while Circle is held
+start
+expect file /data/orion/scan.txt contains titles=4
+wait 1s
+# Options, Details... (the second row)
+press options
+wait 500ms
+press down, cross
+wait 800ms
+picture Details is open
+hold circle 3s
+wait 2s
+picture the library is back
+expect app within 1s
+press cross
+expect game PPSA90120 within 20s
+
+test Closes only Activity while Circle is held
+start
+expect file /data/orion/scan.txt contains titles=4
+wait 1s
+press l3
+wait 800ms
+picture Activity is open
+hold circle 3s
+wait 2s
+picture the library is back
+expect app within 1s
+press cross
+expect game PPSA90120 within 20s
+
+test Closes only the list of orders while Circle is held
+start
+expect file /data/orion/scan.txt contains titles=4
+wait 1s
+press up, cross
+wait 800ms
+picture the list is open
+hold circle 3s
+wait 2s
+picture the list is closed
+expect app within 1s
+
+test Closes only What's new while Circle is held
+start
+expect file /data/orion/scan.txt contains titles=4
+wait 1s
+# Settings, About, What's new
+press r3
+wait 500ms
+press r1 11 times
+press right
+wait 300ms
+press up 6 times
+press cross
+wait 1s
+picture What's new is open
+hold circle 3s
+wait 2s
+picture What's new is closed
+expect app within 1s
+
+test Closes only RomM's screen while Circle is held
+write /data/orion/keys.txt
+    romm_url = http://${address}:8099
+    romm_token = test-token
+serve 8099 /api/platforms
+    [{"id": 1, "slug": "gba", "fs_slug": "gba", "name": "gba", "rom_count": 1}]
+serve 8099 /api/roms?platform_ids=1
+    {
+      "items": [
+        {"id": 8, "platform_id": 1, "platform_fs_slug": "gba", "name": "Reef",
+         "fs_name": "Reef.gba", "fs_size_bytes": 8}
+      ],
+      "total": 1
+    }
+serve 8099 /api/saves []
+serve 8099 /api/states []
+start
+expect request 8099 /api/states within 30s
+wait 3s
+# Settings, RomM, Browse RomM games
+press r3
+wait 500ms
+press r1 4 times
+press right
+press down 2 times
+press cross
+wait 1s
+picture RomM's screen is open
+hold circle 3s
+wait 2s
+picture RomM's screen is closed
+expect app within 1s
+
+test Closes ORION while Circle is held in the library
+start
+expect file /data/orion/scan.txt contains titles=4
+wait 1s
+hold circle 800ms
+wait 1s
+picture not long enough
+expect app within 1s
+hold circle 3s
+expect closed within 20s
+
+test Changes nothing on a page that Right is held into
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "sort": "name",
+      "last_tab": "all"
+    }
+start
+expect file /data/orion/scan.txt contains titles=4
+wait 1s
+press r3
+wait 700ms
+hold right 1500ms
+wait 500ms
+picture the Library page
+press circle
+wait 300ms
+# Storage: its first row that can be changed says where box art is kept.
+press r1 7 times
+wait 300ms
+hold right 1500ms
+wait 500ms
+picture the Storage page
+press circle, circle
+wait 1s
+expect file /data/orion/library.json contains "sort": "name"
+expect no file /data/orion/library.json contains /mnt/usb0/ORION/art
+
+test Changes nothing on a step that Left is held back to
+write /data/orion/library.json
+    {
+      "setup_done": false,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "language": "sv"
+    }
+start
+wait 5s
+picture the first step
+# Left goes back from the last row of the second step. On the first row it would choose a look.
+press r1
+wait 700ms
+press down 4 times
+wait 300ms
+picture the second step
+hold left 1500ms
+wait 500ms
+picture the first step again
+# The next step keeps what was chosen.
+press r1
+wait 1s
+expect file /data/orion/library.json contains "language": "sv"

@@ -1,0 +1,176 @@
+# A message is drawn over whatever is open. In all but the last test it is the same one, 12 seconds
+# after the start: the RomM server does not give ORION its saves. ORION 1.3 draws it behind these
+# screens, where nobody sees it. A menu or a question that is opened covers the message.
+#
+# The pictures are the result: look at them.
+#
+#   ps5test run <ORION's app folder> examples/orion/notes.ps5test
+include retroarch.txt
+write /data/orion/keys.txt
+    romm_url = http://${address}:8099
+    romm_token = test-token
+serve 8099 /api/platforms
+    [{"id": 1, "slug": "gba", "fs_slug": "gba", "name": "gba", "rom_count": 2}]
+serve 8099 /api/roms?platform_ids=1
+    {
+      "items": [
+        {"id": 7, "platform_id": 1, "platform_fs_slug": "gba", "name": "Dune",
+         "fs_name": "Dune.gba", "fs_size_bytes": 8},
+        {"id": 8, "platform_id": 1, "platform_fs_slug": "gba", "name": "Reef",
+         "fs_name": "Reef.gba", "fs_size_bytes": 8}
+      ],
+      "total": 2
+    }
+serve 8099 /api/roms/7/content/Dune.gba the game
+serve 8099 /api/roms/8/content/Reef.gba the game
+serve 8099 /api/states []
+serve 8099 /api/saves error 403
+copy files/game.bin to /mnt/usb0/gba/Amber.gba
+copy files/game.bin to /mnt/usb0/gba/Bay.gba
+copy files/game.bin to /mnt/usb0/gba/Cove.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Amber.gba", "label": "Amber", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Bay.gba", "label": "Bay", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Cove.gba", "label": "Cove", "db_name": "gba.lpl"}
+    ]}
+
+test Shows a message over Settings
+start
+wait 2s
+press r3
+expect request 8099 /api/saves within 30s
+wait 1500ms
+picture the message over Settings
+# It is still there when Settings is closed.
+press circle
+wait 700ms
+picture the message in the library
+
+test Shows a message over Activity
+start
+wait 2s
+press l3
+expect request 8099 /api/saves within 30s
+wait 1500ms
+picture the message over Activity
+
+test Shows a message over a game's details
+start
+wait 2s
+press options
+wait 500ms
+press down, cross
+expect request 8099 /api/saves within 30s
+wait 1500ms
+picture the message over Details
+
+test Shows a message over What's new
+start
+wait 2s
+# Settings, About, What's new
+press r3
+wait 500ms
+press r1 11 times
+press right
+wait 300ms
+press up 4 times
+press cross
+expect request 8099 /api/saves within 30s
+wait 1500ms
+picture the message over What's new
+
+test Shows a message over the first steps
+write /data/orion/library.json
+    {
+      "setup_done": false,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false
+    }
+start
+expect request 8099 /api/saves within 30s
+wait 1500ms
+picture the message over the first steps
+
+test Shows a message above the keyboard
+start
+wait 2s
+press triangle
+expect request 8099 /api/saves within 30s
+wait 1500ms
+picture the message above the keyboard
+# Every key can still be read, and typing goes on.
+press down, cross
+wait 500ms
+picture one letter typed
+
+test Covers a message with a menu
+start
+wait 2s
+# The menu of Cove, the last of the three games that are listed by then, is as tall as the screen
+# allows: in a version that has its messages at the foot of the screen it reaches into this one.
+press right 2 times
+expect request 8099 /api/saves within 30s
+wait 1500ms
+picture the message
+press options
+wait 600ms
+picture the menu over the message
+
+test Covers a message with a question
+start
+wait 2s
+press options
+wait 500ms
+press up, cross
+wait 500ms
+expect request 8099 /api/saves within 30s
+wait 1500ms
+picture the message under a menu
+press cross
+wait 600ms
+picture the question over the message
+
+test Leaves a message up while the next game is on its way
+serve 8099 /api/saves []
+serve 8099 /api/roms/7/content/Dune.gba error 500
+serve 8099 /api/roms/8/content/Reef.gba after 18s the game
+start
+expect request 8099 /api/states within 30s
+wait 3s
+# Settings, RomM, Browse RomM games
+press r3
+wait 500ms
+press r1 4 times
+press right
+press down 2 times
+press cross
+wait 1s
+press r2
+wait 500ms
+press cross, down, cross
+press square
+expect request 8099 /api/roms/8/content
+# "Downloading 2 games" can be read for its 5 seconds, then "Could not download Dune" for as long.
+# ORION 1.3 puts the count of the download that runs in the place of both.
+wait 700ms
+picture two games are on their way
+wait 5500ms
+picture why Dune did not come
+wait 2500ms
+picture it is still there
+press circle
+wait 500ms
+picture and in the library
+# Then the count, which Settings covers.
+wait 3500ms
+picture the count
+press r3
+wait 700ms
+picture no count over Settings
+expect file /data/orion/romm/games/gba/Reef.gba within 30s
+wait 700ms
+picture how many came

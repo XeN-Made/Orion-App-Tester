@@ -1,0 +1,14 @@
+# ORION opens on one tab, and starts a game without its launch scene. The test says which tab above
+# the include: define tab sys:Sony - PlayStation 3
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "last_tab": "${tab}"
+    }

@@ -1,0 +1,53 @@
+# A console with a firmware that ORION's helper programs are older than. The start-up code that
+# the payload SDK puts into each of them looks the firmware up and ends the helper where it does
+# not find it. ORION's helpers write that down before they end, and ORION tells the player.
+#
+#   ps5test run <ORION's app folder> examples/orion/new-firmware.ps5test
+include console.txt
+
+test Plays a game on the newest firmware its helpers know
+firmware 14.42
+start
+expect file /data/orion/scan.txt within 30s
+wait 1s
+press cross
+expect game PPSA90001 within 30s
+expect closed
+
+test Says as it opens that the console's firmware is too new
+firmware 14.60
+start
+expect file /data/orion/launch-helper.txt contains firmware 14.60 is not known to this program within 30s
+wait 1500ms
+picture it says that it cannot start anything
+expect app
+
+test Starts nothing on a firmware that is too new and says why
+firmware 14.60
+start
+expect file /data/orion/scan.txt within 30s
+# What it says as it opens is gone by then.
+wait 11s
+press cross
+expect file /data/orion/launch.txt contains the helper does not know firmware 14.60: ORION stays open within 15s
+wait 1500ms
+picture it says why nothing started
+expect no game
+expect app
+
+test Removes nothing on a firmware that is too new and says why
+firmware 14.60
+start
+expect file /data/orion/scan.txt within 30s
+wait 11s
+# Options, Remove... (the last row), Remove from home screen..., and yes.
+press options
+wait 500ms
+press up, cross
+wait 500ms
+press cross
+wait 700ms
+press right, cross
+wait 3s
+picture it says why nothing was removed
+expect app

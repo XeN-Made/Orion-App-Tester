@@ -1,0 +1,337 @@
+# The full screen view with each tab in a view of its own: the tabs at the top, and under them the
+# covers, the big cases or the list, down to the foot of the screen. An emulator's games are in one
+# row (full-screen.ps5test), unless Settings say otherwise.
+#
+#   ps5test run <ORION's app folder> examples/orion/full-screen-views.ps5test
+include retroarch.txt
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+copy files/game.bin to /mnt/usb0/gba/Fen.gba
+copy files/game.bin to /mnt/usb0/gba/Kiln.gba
+copy files/game.bin to /mnt/usb0/gba/Moss.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [
+      {"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Fen.gba", "label": "Fen", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Kiln.gba", "label": "Kiln", "db_name": "gba.lpl"},
+      {"path": "/mnt/usb0/gba/Moss.gba", "label": "Moss", "db_name": "gba.lpl"}
+    ]}
+copy files/cover.png to /data/orion/art/Nintendo - Game Boy Advance/Dune.png
+game PPSA90003 Glass Orchard
+game PPSA90004 Hollow Lantern
+game PPSA90005 Iron Meadow
+game PPSA90006 Juniper Line
+game PPSA90007 Kestrel Point
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "view": "cases",
+      "last_tab": "games"
+    }
+
+test Has the cases from edge to edge in the full screen view
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 2s
+picture the cases of Games
+press right 2 times
+wait 1s
+picture Glass Orchard in the middle
+# Down turns the case round, and Circle turns it back.
+press down
+wait 1s
+picture its back
+press circle
+wait 1s
+press options
+wait 700ms
+picture its menu beside it
+press circle
+wait 700ms
+press cross
+expect game PPSA90003 within 20s
+
+test Goes from the cases to the tabs and to the search
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 1s
+press right, up
+wait 500ms
+picture the focus is on the tabs
+press left
+expect file /data/orion/library.json contains "last_tab": "all"
+press right
+expect file /data/orion/library.json contains "last_tab": "games"
+press down
+wait 1s
+picture Ember Valley has the focus again
+press up
+press right 4 times
+wait 700ms
+picture the last tab
+press right, cross
+wait 1s
+picture the keyboard
+press circle
+wait 700ms
+press circle
+wait 700ms
+press r3
+wait 1s
+picture Settings
+press circle
+wait 700ms
+picture back in the full screen view
+
+test Has an emulator's games in one row and the other tabs in their own view
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 1500ms
+press r1 4 times
+expect file /data/orion/library.json contains "last_tab": "sys:Nintendo - Game Boy Advance"
+wait 1500ms
+picture the row of the emulator's games
+press l1 4 times
+wait 1500ms
+picture the cases of Games again
+press l1
+wait 1500ms
+picture the cases of All
+
+test Has the grid down to the foot of the screen
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "view": "grid",
+      "last_tab": "games"
+    }
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 2s
+picture the grid of Games
+press right 3 times
+press options
+wait 700ms
+picture the menu beside Hollow Lantern
+press circle
+wait 500ms
+press cross
+expect game PPSA90004 within 20s
+
+test Has the list down to the foot of the screen
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "view": "list",
+      "last_tab": "games"
+    }
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 2s
+picture the list of Games
+press down 4 times
+press options
+wait 700ms
+picture the menu of Iron Meadow
+press circle
+wait 500ms
+press cross
+expect game PPSA90005 within 20s
+
+test Has each tab in the view it was given
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "view": "grid",
+      "last_tab": "all",
+      "tab_settings": {"games": {"view": "list"}, "homebrew": {"view": "cases"}}
+    }
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 2s
+picture All as a grid
+press r1
+wait 1500ms
+picture Games as a list
+press r1
+wait 1500ms
+picture Homebrew as cases
+
+test Takes the layout chosen in Settings
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 1s
+# Settings, Library, Full screen layout (the fourth row)
+press r3
+wait 500ms
+press right
+press down 3 times
+wait 500ms
+picture the row in Settings
+press right
+expect file /data/orion/library.json contains "full_screen_layout": "view"
+press right
+expect file /data/orion/library.json contains "full_screen_layout": "row"
+press circle 2 times
+wait 1500ms
+picture Games in one row
+press cross
+expect game PPSA90001 within 20s
+
+test Has an emulator's games in their own view when Settings say so
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "full_screen_layout": "view",
+      "view": "cases",
+      "last_tab": "sys:Nintendo - Game Boy Advance"
+    }
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 2s
+picture the cases of the emulator's games
+press right 2 times
+press cross
+expect game PPSA90120 within 20s
+expect file /data/orion/retroarch-args.txt contains /mnt/usb0/gba/Kiln.gba
+
+test Keeps the same game in focus when the full screen view goes and comes
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 1s
+press right 4 times
+press touchpad
+expect file /data/orion/library.json contains "full_screen": false
+wait 1500ms
+picture Iron Meadow in the library
+press touchpad
+expect file /data/orion/library.json contains "full_screen": true
+wait 1500ms
+picture Iron Meadow in the full screen view
+press cross
+expect game PPSA90005 within 20s
+
+test Has what was played last over the covers of All
+write /data/orion/play-log.txt
+    1798000000 1798003600 PPSA90004
+    1798010000 1798013600 PPSA90002
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "launch_animation": false,
+      "ask_player": false,
+      "full_screen": true,
+      "view": "grid",
+      "last_tab": "all"
+    }
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 2s
+picture Continue playing over the grid
+press up
+wait 500ms
+press options
+wait 700ms
+picture the menu of Ember Valley in Continue playing
+press circle
+wait 500ms
+press cross
+expect game PPSA90002 within 20s
+
+test Ticks games on the cases in the full screen view
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 1s
+# Ember Valley: Options, Select several... (the third from the end), and Glass Orchard as well
+press right
+press options
+wait 500ms
+press up 3 times
+wait 300ms
+picture the row in the menu
+press cross
+wait 500ms
+press right, cross
+wait 1s
+picture two games are ticked
+press options
+wait 700ms
+picture what can be done with both
+press circle
+wait 500ms
+press circle
+wait 1s
+picture nothing is ticked
+
+test Shows a start from the cases in the full screen view
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "ask_player": false,
+      "full_screen": true,
+      "view": "cases",
+      "last_tab": "games"
+    }
+start
+expect file /data/orion/scan.txt contains titles=12
+wait 1500ms
+press right
+wait 1s
+press cross
+wait 700ms
+picture the case leaves its place
+expect game PPSA90002 within 20s
+wait 2s
+close game
+expect app within 30s
+wait 4s
+picture the full screen view again

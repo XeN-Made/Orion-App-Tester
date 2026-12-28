@@ -1,0 +1,51 @@
+# The console's drive is full to its last bytes when ORION tells an emulator what to start. For
+# that its helper writes over a file that may be the player's own, which has to come back whole.
+#
+#   ps5test run <ORION's app folder> examples/orion/full-drive.ps5test
+include retroarch.txt
+copy files/game.bin to /mnt/usb0/gba/Dune.gba
+write /data/homebrew/PPSA90120/playlists/gba.lpl
+    {"items": [{"path": "/mnt/usb0/gba/Dune.gba", "label": "Dune", "db_name": "gba.lpl"}]}
+write /data/homebrew/PPSA90120/args.txt --menu --verbose
+game PPSA99203 PS5SX2
+write /data/PCSX2/logs/emulog.txt It has been opened before
+size /mnt/usb0/PS2/Moss.iso 3GB
+
+test Gives RetroArch its own options back when there is no room for the game's
+start
+expect file /data/orion/scan.txt contains titles=6
+wait 1s
+drive /data 825GB free 20 bytes
+press cross
+expect message ORION could not start that game within 20s
+expect app within 30s
+expect file /data/homebrew/PPSA90120/args.txt is --menu --verbose
+expect no game
+wait 5s
+picture ORION is back
+# There is room again, and the game starts.
+drive /data 825GB free 1GB
+press cross
+expect game PPSA90120 within 20s
+expect file /data/homebrew/PPSA90120/args.txt contains /mnt/usb0/gba/Dune.gba
+wait 2s
+close game
+expect app within 30s
+expect file /data/homebrew/PPSA90120/args.txt is --menu --verbose
+
+test Gives PS5SX2 its own long note back after a game on a full drive
+define tab sys:Sony - PlayStation 2
+include on-tab.txt
+write /data/PCSX2/logs/disc-launch.txt /data/PCSX2/games/The one that it started before this one.iso
+start
+expect file /data/orion/scan.txt contains titles=6
+wait 1s
+# The game's note fits: the helper takes ORION's request away first, and that is longer.
+drive /data 825GB free 0 bytes
+press cross
+expect game PPSA99203 within 20s
+expect file /data/PCSX2/logs/disc-launch.txt contains /mnt/usb0/PS2/Moss.iso
+wait 2s
+close game
+expect app within 30s
+expect file /data/PCSX2/logs/disc-launch.txt is /data/PCSX2/games/The one that it started before this one.iso

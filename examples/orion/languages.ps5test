@@ -1,0 +1,45 @@
+# ORION in German: what its helpers have the console say. In ORION 1.3 that is English, so it
+# fails both tests.
+#
+#   ps5test run <ORION's app folder> examples/orion/languages.ps5test
+include console.txt
+write /data/orion/library.json
+    {
+      "setup_done": true,
+      "whats_new_seen": "${version}",
+      "auto_art": false,
+      "check_updates": false,
+      "auto_update": false,
+      "title_music": false,
+      "language": "de"
+    }
+
+test Says in the player's language how to come back
+start
+wait 1s
+press cross
+expect game PPSA90001 within 20s
+expect message Schließe Blue Harbor
+
+test Says in the player's language that a game did not start
+# The game's folder is on a drive, and the console does not know the title.
+write /mnt/usb0/homebrew/CopperLake/eboot.bin a stand-in
+write /mnt/usb0/homebrew/CopperLake/sce_sys/param.json
+    {
+      "titleId": "PPSA90003",
+      "contentVersion": "01.000.000",
+      "applicationCategoryType": 0,
+      "localizedParameters": {"defaultLanguage": "en-US", "en-US": {"titleName": "Copper Lake"}}
+    }
+start
+expect file /data/orion/scan.txt contains titles=3
+wait 1s
+press right
+wait 500ms
+picture Copper Lake
+press cross
+expect message Das System hat Copper Lake nicht gestartet within 60s
+expect no message The system did not start
+expect app within 60s
+wait 2s
+picture ORION is back
