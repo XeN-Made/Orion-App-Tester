@@ -1,4 +1,4 @@
-// PS5 App Tester - The app under test while it runs: buttons, pictures, speed.
+// ORION App Tester - The app under test while it runs: buttons, pictures, speed.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -362,6 +362,8 @@ Measured AppSession::measured()
         read_frames();
         add_pictures(&out);
     }
+    // The average has the first and last parts of a second in it, which no whole second has.
+    out.slowest = std::min(out.slowest, out.speed());
     return out;
 }
 

@@ -1,4 +1,4 @@
-// PS5 App Tester - Runs a test: its own console, its steps, and what came of it.
+// ORION App Tester - Runs a test: its own console, its steps, and what came of it.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

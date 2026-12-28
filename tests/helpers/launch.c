@@ -1,4 +1,4 @@
-// PS5 App Tester - A helper as launchers have one: it starts a title and brings the app back.
+// ORION App Tester - A helper as launchers have one: it starts a title and brings the app back.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

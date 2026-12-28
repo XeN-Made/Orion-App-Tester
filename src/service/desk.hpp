@@ -1,4 +1,4 @@
-// PS5 App Tester - What the web page and the agents can do: runs, reports, tests, a live app.
+// ORION App Tester - What the web page and the agents can do: runs, reports, tests, a live app.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
@@ -64,6 +64,8 @@ class Desk
 
     // ---- Apps and their tests ----
     bool add_app(const std::string &folder, std::string *id, std::string *error);
+    // Unpacks a ZIP with an app in it, as a run; the app is on the list when that has ended.
+    bool add_zip(const std::string &file, std::string *id, std::string *error);
     bool forget_app(const std::string &app, std::string *error);
     bool set_tests(const std::string &app, const std::string &tests, std::string *error);
     // The app's test files with what is in them, as JSON.
@@ -108,12 +110,15 @@ class Desk
     struct Job
     {
         int id = 0;
-        std::string kind; // "run", "check", "safety", "open", "setup"
+        std::string kind; // "run", "check", "safety", "open", "setup", "unpack"
         std::string title;
         std::string report; // its ID
         Process process;
         std::thread reader;
         std::vector<std::string> lines;
+        std::string doing; // and how far it is with that; empty: it does not say
+        int percent = 0;
+        fs::path unpacked; // an app to put on the list at the end
         bool running = false;
         bool stopped = false;
         int exit_code = 0;

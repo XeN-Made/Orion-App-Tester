@@ -1,4 +1,4 @@
-// PS5 App Tester - A helper that would harm a console, for the look at what an app could do.
+// ORION App Tester - A helper that would harm a console, for the look at what an app could do.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

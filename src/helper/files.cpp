@@ -1,4 +1,4 @@
-// PS5 App Tester - Files and folders, as a helper program sees them.
+// ORION App Tester - Files and folders, as a helper program sees them.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

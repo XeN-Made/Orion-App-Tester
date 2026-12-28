@@ -1,4 +1,4 @@
-// PS5 App Tester - "ps5test run-helper": the process a helper program runs in.
+// ORION App Tester - "ps5test run-helper": the process a helper program runs in.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

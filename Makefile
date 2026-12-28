@@ -1,4 +1,4 @@
-# PS5 App Tester - Builds ps5test for Windows and Linux, from Linux or WSL.
+# ORION App Tester - Builds ps5test for Windows and Linux, from Linux or WSL.
 # Copyright (C) 2026 BlackBearReloaded
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
@@ -49,7 +49,7 @@ WINDOWS_TARGET := --target=x86_64-pc-windows-msvc -Xmicrosoft-visualc-tools-root
 	-Xmicrosoft-windows-sdk-root "$(KIT)" -Xmicrosoft-windows-sdk-version "$(KIT_VERSION)"
 WINDOWS_FLAGS := -O2 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DUNICODE -D_UNICODE -D_CRT_SECURE_NO_WARNINGS -D_WIN32_WINNT=0x0A00
 WINDOWS_OBJECTS := $(SOURCES:%=$(WINDOWS)/%.o)
-WINDOWS_LIBRARIES := -lws2_32 -luser32 -lshell32 -ladvapi32 -lpdh
+WINDOWS_LIBRARIES := -lws2_32 -luser32 -lshell32 -ladvapi32 -lpdh -lole32 -luuid
 
 # ---- Programs for the console, which the tests send to the test console ----
 # Built as a PS5 toolchain builds them, but without one: clang for the console's kind of
@@ -69,7 +69,8 @@ package: $(LINUX)/ps5test $(if $(VC),$(WINDOWS)/ps5test.exe)
 	tools/package.sh $(VERSION) $^
 
 $(LINUX)/ps5test: $(LINUX_OBJECTS) $(LINUX)/src/main.cpp.o
-	$(CXX) $(LINUX_FLAGS) -static-libstdc++ -static-libgcc $^ -o $@
+	$(CXX) $(LINUX_FLAGS) -static-libstdc++ -static-libgcc \
+		$(foreach name,strtoll strtoul strtoull sscanf,-Wl,--wrap=__isoc23_$(name)) -Wl,--wrap=arc4random $^ -o $@
 $(WINDOWS)/ps5test.exe: $(WINDOWS_OBJECTS) $(WINDOWS)/src/main.cpp.o
 	$(CXX) $(WINDOWS_TARGET) -fuse-ld=lld $^ $(WINDOWS_LIBRARIES) -o $@
 

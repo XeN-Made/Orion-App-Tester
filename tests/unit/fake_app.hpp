@@ -1,4 +1,4 @@
-// PS5 App Tester - A stand-in for a converted app, for the tester's own tests.
+// ORION App Tester - A stand-in for a converted app, for the tester's own tests.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

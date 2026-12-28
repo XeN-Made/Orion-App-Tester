@@ -1,4 +1,4 @@
-// PS5 App Tester - The console's own services for helper programs, and the process they run in.
+// ORION App Tester - The console's services for helper programs, and the process they run in.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -213,9 +213,9 @@ CONSOLE int c_sysctlbyname(const char *name, void *out, std::uint64_t *room, con
     { return give(value.c_str(), value.size() + 1, out, room); };
     const auto number = [&](std::uint32_t value) { return give(&value, sizeof(value), out, room); };
     if (wanted == "kern.version")
-        return text(
-            format("FreeBSD 11.0-RELEASE #0 r0/releases/%02x.%02x: built for the PS5 App Tester\n",
-                   firmware >> 24, (firmware >> 16) & 0xFF));
+        return text(format(
+            "FreeBSD 11.0-RELEASE #0 r0/releases/%02x.%02x: built for the ORION App Tester\n",
+            firmware >> 24, (firmware >> 16) & 0xFF));
     if (wanted == "kern.sdk_version")
         return number(firmware);
     if (wanted == "kern.ostype")

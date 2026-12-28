@@ -1,4 +1,4 @@
-// PS5 App Tester - The results of a run: a page to read, and a file for other programs.
+// ORION App Tester - The results of a run: a page to read, and a file for other programs.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -275,6 +275,18 @@ std::string safety_page(const RunResult &run)
     return out + "<p class=\"soft\">" + html_escape(safety_limits()) + "</p>\n";
 }
 
+std::string firmware_page(const Firmware &firmware)
+{
+    if (!firmware.looked)
+        return {};
+    std::string out = "<h2>Firmware</h2>\n<div class=\"card\"><strong>" +
+                      html_escape(firmware.headline()) + "</strong>\n";
+    for (const std::string &detail : firmware.details())
+        out +=
+            "<p class=\"soft\" style=\"overflow-wrap:anywhere\">" + html_escape(detail) + "</p>\n";
+    return out + "</div>\n";
+}
+
 std::string page(const RunResult &run)
 {
     const std::string name = html_escape(run.app.name);
@@ -291,8 +303,8 @@ std::string page(const RunResult &run)
         out += "<p class=\"soft\">Like a " + std::string(run.hardware.console->name) + ": " +
                html_escape(profile_text(run.hardware)) + "</p>\n";
     if (run.only_safety)
-        return out + safety_page(run) +
-               "<p class=\"soft\" style=\"margin-top:40px\">PS5 App Tester " PS5TEST_VERSION
+        return out + safety_page(run) + firmware_page(run.firmware) +
+               "<p class=\"soft\" style=\"margin-top:40px\">ORION App Tester " PS5TEST_VERSION
                ".</p></main></body></html>\n";
     out += std::string("<div class=\"verdict ") + (run.passed() ? "good" : "bad") + "\"><strong>" +
            word_for(run) + "</strong><span>" + html_escape(verdict(run)) + "</span><span>" +
@@ -314,7 +326,7 @@ std::string page(const RunResult &run)
                    html_escape(finding.detail) + "</p></div></div>\n";
         out += "</div>\n";
     }
-    out += safety_page(run);
+    out += safety_page(run) + firmware_page(run.firmware);
     out += "<h2>What this does not tell you</h2><p>These tests ran on a PC, not on a console. A "
            "pass here means that the app does what its tests say "
            "with stand-ins for the console. Still to be checked on a real one:</p><ul>"
@@ -332,7 +344,7 @@ std::string page(const RunResult &run)
            "<li>Installing packages, and starting real games: the games in these tests are "
            "stand-ins.</li>"
            "<li>Sound by ear, vibration, and how the controller feels.</li></ul>\n";
-    out += std::string("<p class=\"soft\" style=\"margin-top:40px\">PS5 App Tester ") +
+    out += std::string("<p class=\"soft\" style=\"margin-top:40px\">ORION App Tester ") +
            PS5TEST_VERSION +
            (run.engine.empty() ? "" : ", with AnyPS5 " + html_escape(run.engine)) +
            ".</p></main></body></html>\n";
@@ -422,6 +434,17 @@ std::string json_text(const RunResult &run)
                                          ", \"limits\": " + text(safety_limits()) +
                                          ", \"findings\": " + json_list(risks, "  ") + "}"
                                    : "null";
+    std::vector<std::string> firmware;
+    for (const std::string &detail : run.firmware.details())
+        firmware.push_back(text(detail));
+    const auto version = [&](std::uint32_t one)
+    { return text(one == 0 ? "" : show_firmware(one)); };
+    const std::string made_for = run.firmware.looked
+                                     ? "{\"headline\": " + text(run.firmware.headline()) +
+                                           ", \"lowest\": " + version(run.firmware.lowest()) +
+                                           ", \"highest\": " + version(run.firmware.highest()) +
+                                           ", \"details\": " + json_list(firmware, "  ") + "}"
+                                     : "null";
     return "{\n  \"tester\": \"" PS5TEST_VERSION "\",\n  \"anyps5\": " + text(run.engine) +
            ",\n  \"titleId\": " + text(run.app.title_id) + ",\n  \"name\": " + text(run.app.name) +
            ",\n  \"version\": " + text(run.app.version) + ",\n  \"when\": " + text(run.when) +
@@ -430,7 +453,7 @@ std::string json_text(const RunResult &run)
            ",\n  \"atOnce\": " + number(run.at_once) + ",\n  \"passed\": " + yes(run.passed()) +
            ",\n  \"unfinished\": " + yes(!run.finished()) +
            ",\n  \"onlySafety\": " + yes(run.only_safety) + ",\n  \"safety\": " + safety +
-           ",\n  \"package\": " + json_list(findings, "  ") +
+           ",\n  \"firmware\": " + made_for + ",\n  \"package\": " + json_list(findings, "  ") +
            ",\n  \"tests\": " + json_list(tests, "  ") + "\n}\n";
 }
 
@@ -491,7 +514,12 @@ std::string safety_text(const Safety &safety)
 std::string report_text(const RunResult &run)
 {
     if (run.only_safety)
-        return safety_text(run.safety);
+    {
+        std::string text = safety_text(run.safety) + "\n" + run.firmware.headline() + "\n";
+        for (const std::string &detail : run.firmware.details())
+            text += "    " + detail + "\n";
+        return text;
+    }
     std::string out;
     for (const TestResult &test : run.tests)
         out += result_text(test) + "\n";

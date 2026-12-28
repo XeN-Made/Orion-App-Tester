@@ -1,4 +1,4 @@
-// PS5 App Tester - Tests: running tests, from the first line to the verdict.
+// ORION App Tester - Tests: running tests, from the first line to the verdict.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

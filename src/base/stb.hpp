@@ -1,4 +1,4 @@
-// PS5 App Tester - Declarations for the vendored stb libraries (built in stb.c).
+// ORION App Tester - Declarations for the vendored stb libraries (built in stb.c).
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

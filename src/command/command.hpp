@@ -1,4 +1,4 @@
-// PS5 App Tester - The ps5test command: what it is asked to do, and its exit code.
+// ORION App Tester - The ps5test command: what it is asked to do, and its exit code.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

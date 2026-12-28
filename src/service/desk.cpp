@@ -1,10 +1,12 @@
-// PS5 App Tester - What the web page and the agents can do: runs, reports, tests, a live app.
+// ORION App Tester - What the web page and the agents can do: runs, reports, tests, a live app.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "service/desk.hpp"
 
+#include "anyps5/zipped_app.hpp"
 #include "base/picture.hpp"
+#include "base/progress.hpp"
 #include "base/text.hpp"
 #include "check/check.hpp"
 
@@ -239,7 +241,20 @@ bool Desk::add_app(const std::string &folder, std::string *id, std::string *erro
     return true;
 }
 
-// By title ID or folder. A folder that is new is kept from now on.
+bool Desk::add_zip(const std::string &file, std::string *id, std::string *error)
+{
+    const std::lock_guard lock(mutex_);
+    const fs::path zip = path_of(file).lexically_normal();
+    fs::path folder;
+    if (!place_for_zip(setup_.home, zip, &folder, error) ||
+        !begin("unpack", text_of(zip.filename()), {"unpack", text_of(zip)}, "", error))
+        return false;
+    job_->unpacked = folder;
+    *id = text_of(folder.filename());
+    return true;
+}
+
+// By title ID, folder or ZIP file. A folder that is new is kept from now on.
 bool Desk::find(const std::string &app, KnownApp *known, Package *package, std::string *error)
 {
     for (const KnownApp &each : settings_.apps)
@@ -249,14 +264,17 @@ bool Desk::find(const std::string &app, KnownApp *known, Package *package, std::
             *known = each;
             return true;
         }
-    const fs::path folder = path_of(app).lexically_normal();
+    fs::path folder = path_of(app).lexically_normal();
     if (app.empty() || !folder.is_absolute())
     {
         *error = app.empty() ? "which app?"
                              : "the tester does not know the app \"" + app +
-                                   "\"; give the whole path of its folder";
+                                   "\"; give the whole path of its folder or ZIP file";
         return false;
     }
+    if (is_zip(folder) &&
+        !unpack_app(setup_.home, folder, [](const std::string &) {}, &folder, error))
+        return false;
     if (!read_package(folder, package, error))
         return false;
     // The same app from another folder takes the place of the old one, and keeps its tests.
@@ -276,15 +294,19 @@ bool Desk::find(const std::string &app, KnownApp *known, Package *package, std::
 bool Desk::forget_app(const std::string &app, std::string *error)
 {
     const std::lock_guard lock(mutex_);
-    std::erase_if(settings_.apps,
-                  [&](const KnownApp &each)
-                  {
-                      Package package;
-                      std::string ignored;
-                      return text_of(each.folder) == app ||
-                             (read_package(each.folder, &package, &ignored) &&
-                              package.title_id == app);
-                  });
+    const auto meant = [&](const KnownApp &each)
+    {
+        Package package;
+        std::string ignored;
+        return text_of(each.folder) == app ||
+               (read_package(each.folder, &package, &ignored) && package.title_id == app);
+    };
+    const auto found = std::find_if(settings_.apps.begin(), settings_.apps.end(), meant);
+    if (found == settings_.apps.end())
+        return true;
+    if (!forget_unpacked(setup_.home, found->folder, error))
+        return false;
+    settings_.apps.erase(found);
     return save_settings(setup_.home, settings_, error);
 }
 
@@ -386,7 +408,8 @@ bool Desk::folders(const std::string &path, std::string *json, std::string *erro
     {
         entries.push_back(json_object({{"name", json::quote(name)},
                                        {"path", json::quote(text_of(folder))},
-                                       {"app", json_bool(is_app(folder))}}));
+                                       {"app", json_bool(is_app(folder))},
+                                       {"zip", json_bool(is_zip(folder))}}));
     };
     fs::path here = path.empty() ? user_folder() : path_of(path).lexically_normal();
     std::error_code code;
@@ -414,7 +437,8 @@ bool Desk::folders(const std::string &path, std::string *json, std::string *erro
     {
         std::error_code none;
         const std::string name = text_of(entry->path().filename());
-        if (entry->is_directory(none) && !name.starts_with('.') && !name.starts_with('$'))
+        if ((entry->is_directory(none) || is_zip(entry->path())) && !name.starts_with('.') &&
+            !name.starts_with('$'))
             all.push_back(entry->path());
     }
     std::sort(all.begin(), all.end(), [](const fs::path &a, const fs::path &b)
@@ -482,6 +506,9 @@ bool Desk::begin(const std::string &kind, const std::string &title,
                 while (text.ends_with('\r'))
                     text.pop_back();
                 const std::lock_guard lock(mutex_);
+                if (read_progress(text, &now->doing, &now->percent))
+                    return;
+                now->doing.clear();
                 now->lines.push_back(std::move(text));
             };
             while (const std::size_t got = now->process.read(buffer, sizeof(buffer)))
@@ -499,6 +526,10 @@ bool Desk::begin(const std::string &kind, const std::string &title,
                 continue;
             const std::lock_guard lock(mutex_);
             now->exit_code = now->process.exit_code();
+            now->doing.clear();
+            if (KnownApp app; now->exit_code == 0 && !now->stopped && !now->unpacked.empty())
+                if (Package package; !find(text_of(now->unpacked), &app, &package, &rest))
+                    now->lines.push_back(rest);
             now->running = false;
         });
     return true;
@@ -631,16 +662,21 @@ std::string Desk::job(std::size_t from)
                           read_file(reports() / path_of(job_->report) / "results.json", &text))
         if (json::Value value; json::parse(text, &value) && value["tests"].is_array())
             results = text;
-    return json_object({{"id", std::to_string(job_->id)},
-                        {"kind", json::quote(job_->kind)},
-                        {"title", json::quote(job_->title)},
-                        {"running", json_bool(job_->running)},
-                        {"stopped", json_bool(job_->stopped)},
-                        {"exitCode", std::to_string(job_->exit_code)},
-                        {"report", json::quote(job_->report)},
-                        {"lines", json_array(lines)},
-                        {"next", std::to_string(job_->lines.size())},
-                        {"results", results}});
+    return json_object(
+        {{"id", std::to_string(job_->id)},
+         {"kind", json::quote(job_->kind)},
+         {"title", json::quote(job_->title)},
+         {"running", json_bool(job_->running)},
+         {"stopped", json_bool(job_->stopped)},
+         {"exitCode", std::to_string(job_->exit_code)},
+         {"report", json::quote(job_->report)},
+         {"lines", json_array(lines)},
+         {"progress", job_->doing.empty()
+                          ? "null"
+                          : json_object({{"what", json::quote(job_->doing)},
+                                         {"percent", std::to_string(job_->percent)}})},
+         {"next", std::to_string(job_->lines.size())},
+         {"results", results}});
 }
 
 // ---- Reports ----

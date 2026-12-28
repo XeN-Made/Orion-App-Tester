@@ -1,4 +1,4 @@
-// PS5 App Tester - A test console with a stand-in app on it, for the tester's own tests.
+// ORION App Tester - A test console with a stand-in app on it, for the tester's own tests.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -38,6 +38,7 @@ EMBED(faults);
 EMBED(firmware);
 EMBED(full);
 EMBED(kernel);
+EMBED(known);
 EMBED(launch);
 EMBED(harm);
 EMBED(raw);
@@ -46,6 +47,77 @@ EMBED(space);
 
 namespace tester::testing
 {
+namespace
+{
+
+template <typename T> std::string little(T value)
+{
+    std::string out;
+    for (std::size_t i = 0; i < sizeof(T); ++i)
+        out += static_cast<char>((static_cast<std::uint64_t>(value) >> (8 * i)) & 0xFF);
+    return out;
+}
+
+std::uint32_t crc_of(const std::string &bytes)
+{
+    std::uint32_t crc = 0xFFFFFFFF;
+    for (const char byte : bytes)
+    {
+        crc ^= static_cast<std::uint8_t>(byte);
+        for (int bit = 0; bit < 8; ++bit)
+            crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+    }
+    return ~crc;
+}
+
+} // namespace
+
+std::string make_zip(const std::vector<Packed> &files)
+{
+    std::string body;
+    std::string list;
+    for (const Packed &file : files)
+    {
+        std::string stored = file.packed.empty() ? file.bytes : file.packed;
+        if (file.deflated &&
+            file.packed.empty()) // one block of the kind that holds its bytes as they are
+        {
+            const auto size = static_cast<std::uint16_t>(file.bytes.size());
+            stored = "\x01" + little(size) + little(static_cast<std::uint16_t>(~size)) + file.bytes;
+        }
+        const std::uint16_t method = file.deflated ? 8 : 0;
+        const std::uint16_t flags = file.secret ? 1 : 0;
+        const std::string about = little(std::uint32_t{0}) + little(crc_of(file.bytes)) +
+                                  little(static_cast<std::uint32_t>(stored.size())) +
+                                  little(static_cast<std::uint32_t>(file.bytes.size())) +
+                                  little(static_cast<std::uint16_t>(file.name.size()));
+        list += little(std::uint32_t{0x02014b50}) + little(std::uint16_t{20}) +
+                little(std::uint16_t{20}) + little(flags) + little(method) + about +
+                little(std::uint16_t{0}) + little(std::uint16_t{0}) + little(std::uint16_t{0}) +
+                little(std::uint16_t{0}) + little(std::uint32_t{0}) +
+                little(static_cast<std::uint32_t>(body.size())) + file.name;
+        body += little(std::uint32_t{0x04034b50}) + little(std::uint16_t{20}) + little(flags) +
+                little(method) + about + little(std::uint16_t{0}) + file.name + stored;
+    }
+    const auto count = static_cast<std::uint16_t>(files.size());
+    return body + list + little(std::uint32_t{0x06054b50}) + little(std::uint16_t{0}) +
+           little(std::uint16_t{0}) + little(count) + little(count) +
+           little(static_cast<std::uint32_t>(list.size())) +
+           little(static_cast<std::uint32_t>(body.size())) + little(std::uint16_t{0});
+}
+
+std::vector<Packed> packed_folder(const fs::path &folder, const std::string &below)
+{
+    std::vector<Packed> out;
+    for (const fs::directory_entry &entry : fs::recursive_directory_iterator(folder))
+        if (Packed file; entry.is_regular_file() && read_file(entry.path(), &file.bytes))
+        {
+            file.name =
+                below + replace_all(text_of(entry.path().lexically_relative(folder)), "\\", "/");
+            out.push_back(std::move(file));
+        }
+    return out;
+}
 
 std::string helper_elf(std::string_view name)
 {
@@ -59,6 +131,7 @@ std::string helper_elf(std::string_view name)
         {"firmware", helper_firmware, helper_firmware_end},
         {"full", helper_full, helper_full_end},
         {"kernel", helper_kernel, helper_kernel_end},
+        {"known", helper_known, helper_known_end},
         {"launch", helper_launch, helper_launch_end},
         {"harm", helper_harm, helper_harm_end},
         {"raw", helper_raw, helper_raw_end},

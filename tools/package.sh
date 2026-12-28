@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PS5 App Tester - Puts what people download into dist/: a ZIP for Windows, a tar.gz for Linux.
+# ORION App Tester - Puts what people download into dist/: a ZIP for Windows, a tar.gz for Linux.
 # Copyright (C) 2026 BlackBearReloaded
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
@@ -25,15 +25,16 @@ clean() {
 }
 
 fill() { # <folder>
-    mkdir -p "$1/docs" "$1/examples" "$1/third_party/stb" "$1/third_party/fonts"
+    mkdir -p "$1/docs/pictures" "$1/examples" "$1/third_party/stb" "$1/third_party/fonts"
     cp README.md LICENSE THIRD_PARTY_NOTICES.md "$1/"
     cp docs/TESTS.md docs/HARDWARE.md docs/AI_AGENTS.md "$1/docs/"
+    cp docs/pictures/*.png "$1/docs/pictures/"
     cp -r examples/basics "$1/examples/"
     cp third_party/stb/LICENSE "$1/third_party/stb/"
     cp third_party/fonts/*-LICENSE.txt "$1/third_party/fonts/"
 }
 
-name=ps5test-$version-linux-x64
+name=orion-app-tester-$version-linux-x64
 fill "$work/$name"
 strip -o "$work/$name/ps5test" "$linux"
 chmod 755 "$work/$name/ps5test"
@@ -43,14 +44,14 @@ tar -C "$work" --owner=0 --group=0 --numeric-owner --sort=name -czf "dist/$name.
 echo "dist/$name.tar.gz, needs glibc $(objdump -T "$work/$name/ps5test" | grep -oP 'GLIBC_\K[0-9.]+' | sort -V | tail -1)"
 
 if [[ -n $windows ]]; then
-    name=ps5test-$version-windows-x64
+    name=orion-app-tester-$version-windows-x64
     fill "$work/$name"
     cp "$windows" "$work/$name/ps5test.exe"
     clean "$work/$name/ps5test.exe"
     # Notepad and others on Windows show these as they should be.
-    find "$work/$name" -type f ! -name '*.exe' -exec sed -i 's/$/\r/' {} +
+    find "$work/$name" -type f ! -name '*.exe' ! -name '*.png' -exec sed -i 's/$/\r/' {} +
     rm -f "dist/$name.zip"
     (cd "$work" && zip -qrX - "$name") >"dist/$name.zip"
     echo "dist/$name.zip"
 fi
-(cd dist && sha256sum ps5test-"$version"-* >SHA256SUMS.txt)
+(cd dist && sha256sum orion-app-tester-"$version"-* >SHA256SUMS.txt)

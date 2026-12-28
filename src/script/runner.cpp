@@ -1,4 +1,4 @@
-// PS5 App Tester - Runs a test: its own console, its steps, and what came of it.
+// ORION App Tester - Runs a test: its own console, its steps, and what came of it.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -107,7 +107,7 @@ bool make_game(const std::string &id, const std::string &name, const fs::path &r
     std::error_code code;
     fs::create_directories(root / "user" / "app" / path_of(id), code);
     const fs::path shown = root / "user" / "appmeta" / path_of(id);
-    return write_file(folder / "eboot.bin", "A stand-in game of PS5 App Tester.\n", error) &&
+    return write_file(folder / "eboot.bin", "A stand-in game of ORION App Tester.\n", error) &&
            write_file(folder / "sce_sys" / "param.json", param, error) &&
            write_file(shown / "param.json", param, error) &&
            make_icon(id, folder / "sce_sys" / "icon0.png", error) &&

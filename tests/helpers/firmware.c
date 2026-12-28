@@ -1,4 +1,4 @@
-// PS5 App Tester - A helper whose start-up code knows firmwares up to 13.60, like an SDK's.
+// ORION App Tester - A helper whose start-up code knows firmwares up to 13.60, like an SDK's.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

@@ -1,4 +1,4 @@
-// PS5 App Tester - Measures what a running app needs, and slows it to a PS5's speed.
+// ORION App Tester - Measures what a running app needs, and slows it to a PS5's speed.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

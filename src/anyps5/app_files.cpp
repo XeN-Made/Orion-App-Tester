@@ -1,4 +1,4 @@
-// PS5 App Tester - The app under test: its package, its PC version, its console folder.
+// ORION App Tester - The app under test: its package, its PC version, its console folder.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -248,10 +248,11 @@ bool fresh_console(const Home &home, const Package &package, const AppFolders &f
             text_of(console) + " is not a test console of this program; nothing in it was changed";
         return false;
     }
-    if (!write_file(console / kConsoleMark,
-                    "A test console of PS5 App Tester. Everything in this folder is removed before "
-                    "each test.\n",
-                    error))
+    if (!write_file(
+            console / kConsoleMark,
+            "A test console of ORION App Tester. Everything in this folder is removed before "
+            "each test.\n",
+            error))
         return false;
     const fs::path app = folders.program().filename();
     std::vector<fs::path> old;

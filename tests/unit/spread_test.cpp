@@ -1,4 +1,4 @@
-// PS5 App Tester - Tests: several tests at once, and which test console takes which.
+// ORION App Tester - Tests: several tests at once, and which test console takes which.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

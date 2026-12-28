@@ -1,4 +1,4 @@
-// PS5 App Tester - The network for helper programs: the console's sockets on the PC's.
+// ORION App Tester - The network for helper programs: the console's sockets on the PC's.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

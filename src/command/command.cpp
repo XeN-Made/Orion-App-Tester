@@ -1,4 +1,4 @@
-// PS5 App Tester - The ps5test command: what it is asked to do, and its exit code.
+// ORION App Tester - The ps5test command: what it is asked to do, and its exit code.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -6,8 +6,11 @@
 
 #include "anyps5/app_files.hpp"
 #include "anyps5/home.hpp"
+#include "anyps5/zipped_app.hpp"
+#include "base/progress.hpp"
 #include "base/text.hpp"
 #include "check/check.hpp"
+#include "check/firmware.hpp"
 #include "report/report.hpp"
 #include "script/runner.hpp"
 #include "script/script.hpp"
@@ -28,6 +31,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 namespace tester
@@ -48,6 +53,7 @@ constexpr const char *kUsage = R"(ps5test - tests a PS5 homebrew app on this PC
   ps5test mcp                             the tester for an AI agent, which starts this itself
 
 The app folder is the one that goes to /data/homebrew on a console: eboot.bin, sce_sys, ...
+A ZIP file with that folder in it, and without a password, does as well.
 
   --hardware <which>       ps5, ps5-slim or ps5-pro: only eight cores, slowed to that console's
                            speed, and an estimate of how the app would do on one;
@@ -93,14 +99,43 @@ struct Options
     bool version = false;
 };
 
+bool g_in_progress = false; // the last line is one that is written over
+
+void end_progress()
+{
+    if (g_in_progress)
+        std::printf("\n");
+    g_in_progress = false;
+}
+
+bool on_a_screen()
+{
+#ifdef _WIN32
+    return GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) == FILE_TYPE_CHAR;
+#else
+    return isatty(STDOUT_FILENO) == 1;
+#endif
+}
+
 void say(const std::string &text)
 {
+    std::string what;
+    int percent = 0;
+    if (read_progress(text, &what, &percent) && on_a_screen())
+    {
+        std::printf("\r%s", text.c_str());
+        std::fflush(stdout);
+        g_in_progress = true;
+        return;
+    }
+    end_progress();
     std::printf("%s\n", text.c_str());
     std::fflush(stdout);
 }
 
 int complain(const std::string &text)
 {
+    end_progress();
     std::fflush(stdout);
     std::fprintf(stderr, "ps5test: %s\n", text.c_str());
     return kCouldNotRun;
@@ -326,7 +361,7 @@ class Command
         options.network = options_.network;
         options.ready = [&](const std::string &address)
         {
-            say("PS5 App Tester is open in your browser. If it is not, open this address:\n\n  " +
+            say("ORION App Tester is open in your browser. If it is not, open this address:\n\n  " +
                 address + "\n");
             if (options_.network)
                 say("Whoever has this address can run programs on this PC with your rights, and "
@@ -376,6 +411,13 @@ class Command
         return good ? kAllWell : kFailed;
     }
 
+    // For the page, which shows how far it is.
+    int unpack()
+    {
+        std::string error;
+        return open_package(&error) ? kAllWell : complain(error);
+    }
+
     // Needs no AnyPS5 and starts nothing, so it suits apps from people one does not know.
     int safety()
     {
@@ -387,6 +429,7 @@ class Command
         result.when = time_now();
         result.only_safety = true;
         result.safety = check_safety(package_.folder);
+        result.firmware = check_firmware(package_.folder);
         if (!options_.report.empty() && (!make_report_folder(options_.report, &error) ||
                                          !write_report(result, options_.report, &error)))
             return complain(error);
@@ -430,6 +473,7 @@ class Command
         result.engine = options_.program.empty() ? home_.engine_name() : "";
         result.findings = check_package(package_, folders().imports());
         result.safety = check_safety(package_.folder);
+        result.firmware = check_firmware(package_.folder);
         result.hardware = hardware_ = hardware_for(options_.settings, options_.hardware);
         if (console != nullptr)
             say(std::string("Like a ") + console->name + ": " + profile_text(hardware_));
@@ -510,7 +554,11 @@ class Command
     bool open_package(std::string *error)
     {
         if (options_.words.size() >= 2)
-            return read_package(path_of(options_.words[1]), &package_, error);
+        {
+            fs::path folder = path_of(options_.words[1]);
+            return (!is_zip(folder) || unpack_app(home_, folder, say, &folder, error)) &&
+                   read_package(folder, &package_, error);
+        }
         *error = "which app? Write \"ps5test " + options_.words[0] + " <app folder>\"";
         return false;
     }
@@ -627,6 +675,8 @@ int run_verb(Options options)
         return command.mcp();
     if (verb == "check")
         return command.check();
+    if (verb == "unpack")
+        return command.unpack();
     if (verb == "safety")
         return command.safety();
     if (verb == "open")

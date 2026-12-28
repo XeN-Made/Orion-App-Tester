@@ -1,4 +1,4 @@
-// PS5 App Tester - Tests: this PC next to a PS5, slowing an app and judging its figures.
+// ORION App Tester - Tests: this PC next to a PS5, slowing an app and judging its figures.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

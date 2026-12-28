@@ -1,4 +1,4 @@
-# PS5 App Tester - What stays out of the repository.
+# ORION App Tester - What stays out of the repository.
 /build/
 /dist/
 /.deps/

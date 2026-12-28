@@ -1,4 +1,4 @@
-// PS5 App Tester - What the test helpers use of the console, declared without its SDK.
+// ORION App Tester - What the test helpers use of the console, declared without its SDK.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

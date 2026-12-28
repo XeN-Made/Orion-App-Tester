@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PS5 App Tester - Finds the Windows headers and libraries of an installed Visual Studio.
+# ORION App Tester - Finds the Windows headers and libraries of an installed Visual Studio.
 # Copyright (C) 2026 BlackBearReloaded
 # SPDX-License-Identifier: GPL-3.0-or-later
 #

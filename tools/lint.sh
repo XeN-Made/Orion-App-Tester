@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PS5 App Tester - Checks the code: format, file headers, static analysis.
+# ORION App Tester - Checks the code: format, file headers, static analysis.
 # Copyright (C) 2026 BlackBearReloaded
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
@@ -16,7 +16,7 @@ fi
 [[ ${PIPESTATUS[0]} -eq 0 ]] || failed=1
 for file in "$@"; do
     mapfile -t head < <(head -n 3 "$file")
-    if [[ ${head[0]} != "// PS5 App Tester - "*. || ${head[1]} != "// Copyright (C) 2026 BlackBearReloaded" ||
+    if [[ ${head[0]} != "// ORION App Tester - "*. || ${head[1]} != "// Copyright (C) 2026 BlackBearReloaded" ||
         ${head[2]} != "// SPDX-License-Identifier: GPL-3.0-or-later" ]]; then
         echo "$file: the first three lines are not the file header"
         failed=1

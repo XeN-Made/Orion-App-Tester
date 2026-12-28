@@ -1,4 +1,4 @@
-// PS5 App Tester - Where one instruction of x86-64 code ends and the next begins.
+// ORION App Tester - Where one instruction of x86-64 code ends and the next begins.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

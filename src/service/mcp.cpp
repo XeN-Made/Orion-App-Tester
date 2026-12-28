@@ -1,4 +1,4 @@
-// PS5 App Tester - The tester for AI agents: a server for the Model Context Protocol (MCP).
+// ORION App Tester - The tester for AI agents: a server for the Model Context Protocol (MCP).
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
@@ -24,7 +24,7 @@ constexpr const char *kNewestProtocol = "2025-06-18";
 constexpr const char *kProtocols[] = {"2024-11-05", "2025-03-26", kNewestProtocol};
 
 constexpr const char *kInstructions =
-    "PS5 App Tester runs a PS5 homebrew app on this PC, on a stand-in for a console, presses its "
+    "ORION App Tester runs a PS5 homebrew app on this PC, on a stand-in for a console, presses its "
     "buttons and says what passed and what failed. Begin with `status`. To test an app: "
     "`run_tests` with its folder (with no tests it runs three quick ones). To write tests, read "
     "`test_language` first, try the steps out with `app_start`, `app_do` and `app_look`, then "
@@ -37,9 +37,9 @@ constexpr const char *kTools = R"json([
 {"name": "status", "description": "What is there: whether AnyPS5 (which the tester needs) is installed, this PC next to a PS5, the apps the tester knows with their title IDs, the settings, and the newest reports. Begin here.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": true}},
 {"name": "install_anyps5", "description": "Downloads AnyPS5 (about 136 MB, a separate GPL-2.0 program) from its release page on GitHub and installs it for the tester. Only needed when `status` says it is not ready. Ask the user before you call this.", "inputSchema": {"type": "object", "properties": {}}},
 {"name": "test_language", "description": "The guide to test files: every step a test can do and everything it can expect. Read it before you write a test or use app_do.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": true}},
-{"name": "check_app", "description": "Looks at an app's folder for what a console would not accept (signing, param.json, icons, imports), without running it.", "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "Title ID of an app the tester knows, or the whole path of its folder (with eboot.bin and sce_sys)"}}, "required": ["app"]}},
-{"name": "safety_check", "description": "Reads every program in an app's folder, without running anything, for what could harm a console or crash it (kernel memory, raw drives, system folders, restarts, installs, hidden programs, web addresses). Use it before you run an app whose maker the user does not know: a run in this tester is not a sandbox. It finds what is there to be seen and is no proof.", "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "Title ID of an app the tester knows, or the whole path of its folder"}}, "required": ["app"]}},
-{"name": "run_tests", "description": "Runs tests and gives the results: what failed, at which line and why, how fast the app was, and the files of the report. Without tests or text it runs the app's own tests, or three quick ones when it has none. The first run of an app takes longer because it is converted. When the run is not over after `wait` seconds you get how far it is; call run_status then.", "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "Title ID or the whole path of the app's folder"}, "tests": {"type": "array", "items": {"type": "string"}, "description": "Whole paths of test files or of folders with them"}, "text": {"type": "string", "description": "Tests as text, in place of files"}, "only": {"type": "string", "description": "Only tests with this in their name"}, "hardware": {"type": "string", "enum": ["pc", "ps5", "ps5-slim", "ps5-pro"], "description": "A console (the first PS5, the Slim or the Pro): slow the processor down to its speed and estimate how the app would do on one. pc: as fast as this PC is."}, "at_once": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Tests at the same time; 1 when the hardware is a console"}, "accept_pictures": {"type": "boolean", "description": "Keep this run's pictures as the ones to compare with"}, "wait": {"type": "integer", "minimum": 0, "maximum": 600, "description": "Seconds to wait for the end; 45 if not given"}}, "required": ["app"]}},
+{"name": "check_app", "description": "Looks at an app's folder for what a console would not accept (signing, param.json, icons, imports), without running it.", "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "Title ID of an app the tester knows, or the whole path of its folder (with eboot.bin and sce_sys) or of a ZIP file with that folder in it"}}, "required": ["app"]}},
+{"name": "safety_check", "description": "Reads every program in an app's folder, without running anything, for what could harm a console or crash it (kernel memory, raw drives, system folders, restarts, installs, hidden programs, web addresses). Use it before you run an app whose maker the user does not know: a run in this tester is not a sandbox. It finds what is there to be seen and is no proof. It also says which firmwares the files were made for.", "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "Title ID of an app the tester knows, or the whole path of its folder or ZIP file"}}, "required": ["app"]}},
+{"name": "run_tests", "description": "Runs tests and gives the results: what failed, at which line and why, how fast the app was, and the files of the report. Without tests or text it runs the app's own tests, or three quick ones when it has none. The first run of an app takes longer because it is converted. When the run is not over after `wait` seconds you get how far it is; call run_status then.", "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "Title ID or the whole path of the app's folder or ZIP file"}, "tests": {"type": "array", "items": {"type": "string"}, "description": "Whole paths of test files or of folders with them"}, "text": {"type": "string", "description": "Tests as text, in place of files"}, "only": {"type": "string", "description": "Only tests with this in their name"}, "hardware": {"type": "string", "enum": ["pc", "ps5", "ps5-slim", "ps5-pro"], "description": "A console (the first PS5, the Slim or the Pro): slow the processor down to its speed and estimate how the app would do on one. pc: as fast as this PC is."}, "at_once": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Tests at the same time; 1 when the hardware is a console"}, "accept_pictures": {"type": "boolean", "description": "Keep this run's pictures as the ones to compare with"}, "wait": {"type": "integer", "minimum": 0, "maximum": 600, "description": "Seconds to wait for the end; 45 if not given"}}, "required": ["app"]}},
 {"name": "run_status", "description": "How the run is doing, or how it went.", "inputSchema": {"type": "object", "properties": {"wait": {"type": "integer", "minimum": 0, "maximum": 600, "description": "Seconds to wait for the end; 45 if not given"}}}},
 {"name": "stop_run", "description": "Ends the run that is going on.", "inputSchema": {"type": "object", "properties": {}}},
 {"name": "report_file", "description": "A file of a report: a picture as a picture, a log or timeline as text (its end, when it is long). The results name the files.", "inputSchema": {"type": "object", "properties": {"report": {"type": "string", "description": "The report's ID; the last run's if not given"}, "file": {"type": "string", "description": "Such as 01-Starts/library.png or 01-Starts/app-1.log. For a folder, its files are listed."}}, "required": ["file"]}, "annotations": {"readOnlyHint": true}},
@@ -282,6 +282,9 @@ class Agents
         if (!results.is_object() || running)
             for (std::size_t i = lines > 40 ? lines - 40 : 0; i < lines; ++i)
                 out += job["lines"][i].string_or("") + "\n";
+        if (const json::Value &progress = job["progress"]; progress.is_object())
+            out += progress["what"].string_or("") +
+                   format(": %.0f %%\n", progress["percent"].number_or(0));
         if (!results.is_object())
             return out;
         out += "Report: " + job["report"].string_or("") + "\n";
@@ -301,6 +304,12 @@ class Agents
             for (const json::Value &where : finding["where"].elements())
                 out += "  in " + where.string_or("") + "\n";
         }
+        const json::Value &firmware = results["firmware"];
+        if (firmware.is_object())
+            out += "Firmware: " + firmware["headline"].string_or("") + "\n";
+        if (only)
+            for (const json::Value &detail : firmware["details"].elements())
+                out += "  " + detail.string_or("") + "\n";
         for (const json::Value &finding : results["package"].elements())
             if (const std::string weight = finding["weight"].string_or(""); weight != "note")
                 out += "Package " + weight + ": " + finding["title"].string_or("") + " - " +

@@ -1,4 +1,4 @@
-// PS5 App Tester - The console's names for functions.
+// ORION App Tester - The console's names for functions.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

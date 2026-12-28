@@ -1,4 +1,4 @@
-// PS5 App Tester - Threads and locks for helper programs.
+// ORION App Tester - Threads and locks for helper programs.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

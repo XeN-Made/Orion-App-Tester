@@ -1,4 +1,4 @@
-// PS5 App Tester - A web server for tests: answers a test gives to what the app asks.
+// ORION App Tester - A web server for tests: answers a test gives to what the app asks.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

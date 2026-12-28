@@ -1,4 +1,4 @@
-// PS5 App Tester - A helper that notices when the console comes back from rest mode.
+// ORION App Tester - A helper that notices when the console comes back from rest mode.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

@@ -1,4 +1,4 @@
-// PS5 App Tester - A helper with a system call in a form the tester cannot replace.
+// ORION App Tester - A helper with a system call in a form the tester cannot replace.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

@@ -1,13 +1,14 @@
-// PS5 App Tester - Tests: text, files, pictures, archives, other programs.
+// ORION App Tester - Tests: text, files, pictures, archives, other programs.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "test.hpp"
+#include "fixture.hpp"
 
 #include "base/json.hpp"
 #include "base/net.hpp"
 #include "base/picture.hpp"
 #include "base/process.hpp"
+#include "base/progress.hpp"
 #include "base/sha256.hpp"
 #include "base/text.hpp"
 #include "base/zip.hpp"
@@ -52,55 +53,6 @@ std::string joined(const Lines &lines)
     for (const std::string &line : lines)
         out += "[" + line + "]";
     return out;
-}
-
-template <typename T> std::string little(T value)
-{
-    std::string out;
-    for (std::size_t i = 0; i < sizeof(T); ++i)
-        out += static_cast<char>((static_cast<std::uint64_t>(value) >> (8 * i)) & 0xFF);
-    return out;
-}
-
-struct Packed
-{
-    std::string name;
-    std::string bytes;
-    bool deflated = false;
-};
-
-// A ZIP file as other programs write it, except that nothing in it gets smaller.
-std::string make_zip(const std::vector<Packed> &files)
-{
-    std::string body;
-    std::string list;
-    for (const Packed &file : files)
-    {
-        std::string stored = file.bytes;
-        if (file.deflated) // one block of the kind that holds its bytes as they are
-        {
-            const auto size = static_cast<std::uint16_t>(file.bytes.size());
-            stored = "\x01" + little(size) + little(static_cast<std::uint16_t>(~size)) + file.bytes;
-        }
-        const std::uint16_t method = file.deflated ? 8 : 0;
-        const std::string about = little(std::uint32_t{0}) + little(std::uint32_t{0}) +
-                                  little(static_cast<std::uint32_t>(stored.size())) +
-                                  little(static_cast<std::uint32_t>(file.bytes.size())) +
-                                  little(static_cast<std::uint16_t>(file.name.size()));
-        list += little(std::uint32_t{0x02014b50}) + little(std::uint16_t{20}) +
-                little(std::uint16_t{20}) + little(std::uint16_t{0}) + little(method) + about +
-                little(std::uint16_t{0}) + little(std::uint16_t{0}) + little(std::uint16_t{0}) +
-                little(std::uint16_t{0}) + little(std::uint32_t{0}) +
-                little(static_cast<std::uint32_t>(body.size())) + file.name;
-        body += little(std::uint32_t{0x04034b50}) + little(std::uint16_t{20}) +
-                little(std::uint16_t{0}) + little(method) + about + little(std::uint16_t{0}) +
-                file.name + stored;
-    }
-    const auto count = static_cast<std::uint16_t>(files.size());
-    return body + list + little(std::uint32_t{0x06054b50}) + little(std::uint16_t{0}) +
-           little(std::uint16_t{0}) + little(count) + little(count) +
-           little(static_cast<std::uint32_t>(list.size())) +
-           little(static_cast<std::uint32_t>(body.size())) + little(std::uint16_t{0});
 }
 
 Picture bars(int width, int height, int bar)
@@ -436,11 +388,119 @@ TEST(unpacks_a_zip)
     CHECK(fs::exists(temp / "out/empty"));
 }
 
+// Packed as zip programs do it, with codes made for the text; that text is counted out below.
+constexpr std::string_view
+    kDeflated("\035\226\333\241\344\060\010\103\377\247\012\227\140\336\270\377\306\346\050\077"
+              "\073\331\304\030\020\222\270\367\147\047\317\073\326\307\353\027\175\362\235\316"
+              "\263\166\354\336\237\071\277\231\174\345\304\343\010\147\274\370\335\167\302\363"
+              "\104\023\315\271\114\176\067\117\371\073\065\175\232\163\315\357\360\377\341\375"
+              "\362\375\161\356\265\356\045\320\056\067\230\161\225\351\116\163\056\267\120\226"
+              "\124\272\122\336\126\001\255\112\206\212\154\123\065\120\241\137\125\141\252\330"
+              "\357\073\036\067\217\347\065\032\040\302\133\117\243\167\253\257\217\163\241\210"
+              "\340\176\025\115\345\301\175\221\334\034\312\021\103\266\130\362\306\243\202\274"
+              "\324\222\252\052\203\372\062\251\064\233\232\163\324\255\332\250\113\077\145\152"
+              "\070\324\061\137\116\251\347\032\075\075\336\365\345\053\121\006\232\104\164\021"
+              "\333\303\055\275\334\067\267\004\016\021\103\316\063\105\336\031\052\160\372\064"
+              "\306\340\134\132\147\342\236\147\003\120\267\205\021\117\344\007\231\055\316\255"
+              "\003\005\247\335\365\224\274\363\346\053\263\231\023\212\210\040\066\212\113\142"
+              "\270\215\114\176\122\367\147\136\127\117\305\320\352\236\272\063\164\102\104\125"
+              "\360\064\163\251\377\226\352\167\352\047\202\322\171\172\115\115\156\367\160\335"
+              "\120\260\162\254\040\246\332\076\173\203\271\266\377\054\234\247\132\106\272\305"
+              "\060\314\070\024\073\314\246\164\074\200\333\157\153\004\101\151\104\344\315\070"
+              "\031\016\334\155\242\322\133\341\073\077\240\135\025\004\170\267\341\125\164\234"
+              "\156\042\250\045\250\245\005\036\137\147\071\347\275\114\340\235\175\300\350\167"
+              "\304\243\217\070\001\135\132\044\331\001\036\163\340\011\150\220\234\217\171\214"
+              "\227\212\031\164\017\231\041\116\031\021\365\361\171\175\116\333\320\173\031\103"
+              "\135\042\000\340\051\251\237\205\077\002\044\177\320\271\104\335\325\370\202\216"
+              "\227\071\124\276\237\077\007\175\132\346\150\057\334\142\016\231\104\220\250\324"
+              "\042\335\325\004\234\151\060\017\042\172\022\174\055\350\256\174\017\210\334\372"
+              "\355\225\120\256\144\152\051\001\200\152\006\144\227\260\202\114\272\136\324\005"
+              "\363\054\002\362\201\145\161\237\300\023\021\021\105\067\021\314\014\264\362\111"
+              "\202\124\062\147\267\065\060\300\322\330\335\115\064\152\101\144\020\261\104\231"
+              "\153\052\232\257\334\052\242\020\121\113\150\303\062\110\075\037\006\016\037\210"
+              "\160\215\045\124\255\111\302\364\007\364\232\074\330\200\272\044\207\040\323\340"
+              "\112\042\024\244\004\007\352\363\214\253\051\027\050\121\343\374\106\117\014\220"
+              "\127\022\200\034\240\107\203\144\054\360\034\142\273\006\051\207\001\317\375\241"
+              "\301\047\377\101\071\153\252\055\245\065\042\300\123\044\040\211\350\371\311\307"
+              "\031\214\251\133\160\026\174\224\246\161\240\167\006\363\064\230\344\035\106\022"
+              "\312\256\161\020\061\022\127\004\146\366\144\123\055\043\212\222\337\300\144\203"
+              "\166\061\314\041\021\035\070\031\046\301\277\152\212\062\272\236\040\202\253\113"
+              "\104\335\117\321\052\344\001\266\112\106\263\200\015\274\162\037\012\031\276\042"
+              "\110\300\306\276\060\017\140\037\023\057\246\370\372\065\062\350\254\341\225\207"
+              "\214\360\211\007\102\054\355\015\344\202\071\110\122\371\261\027\160\323\120\210"
+              "\140\354\374\342\264\237\167\000\235\367\240\001\231\130\274\225\047\110\377\334"
+              "\106\342\212\137\213\155\343\270\003\202\126\373\026\005\164\067\004\035\023\214"
+              "\030\161\132\065\115\044\035\103\024\062\002\035\215\302\062\101\234\270\176\210"
+              "\012\110\221\132\111\164\345\310\143\245\255\001\111\215\167\350\014\230\212\163"
+              "\243\000\324\050\303\002\144\056\060\245\337\207\325\040\104\360\115\031\026\272"
+              "\103\351\042\207\033\212\024\115\144\100\344\051\071\022\045\377\310\263\162\027"
+              "\223\042\310\343\300\206\253\141\035\123\022\327\147\100\056\112\074\371\324\062"
+              "\111\125\047\150\322\140\067\343\003\206\136\140\310\022\014\014\201\256\266\065"
+              "\270\000\206\374\244\055\030\036\064\117\351\240\252\363\327\001\040\214\213\072"
+              "\040\313\267\311\374\352\270\244\252\075\042\340\261\076\355\214\054\335\256\135"
+              "\240\335\107\127\232\002\356\041\041\341\270\220\030\154\301\232\226\237\330\340"
+              "\255\362\141\103\275\017\006\046\222\237\337\070\375\062\044\264\211\272\020\042"
+              "\245\210\302\171\107\360\240\044\171\342\245\055\173\132\215\323\241\055\223\132"
+              "\157\222\264\000\374\174\355\056\122\322\326\201\143\043\365\102\136\230\225\010"
+              "\043\331\027\220\222\133\131\303\072\251\012\176\142\236\155\350\116\261\250\345"
+              "\341\245\125\230\056\277\326\037\000\256\257\164\143\350\037\366\000\272\077\040"
+              "\142\043\140\051\243\374\332\044\230\216\372\322\076\322\237\005\332\015\254\117"
+              "\372\122\207\140\240\021\322\127\013\130\222\017\246\013\144\227\312\355\201\015"
+              "\244\305\005\367\005\354\347\011\166\140\002\130\250\326\324\223\343\375\154\260"
+              "\053\010\057\057\206\044\220\113\003\033\006\366\355\332\222\107\214\376\370\320"
+              "\316\242\121\334\117\273\110\136\311\032\322\237\105\332\066\131\364\346\337\156"
+              "\221\307\233\320\301\210\222\263\254\117\373\066\205\156\163\355\320\225\141\317"
+              "\357\017",
+              1202);
+
+TEST(unpacks_what_a_zip_program_packed)
+{
+    TempFolder temp;
+    std::string text;
+    std::string error;
+    for (int i = 0; i < 506; ++i)
+        text += std::to_string(i * i % 7919) + (i % 5 == 0 ? "\n" : " ");
+    CHECK(unpack_zip(make_zip({{"numbers.txt", text, true, std::string(kDeflated)}}), temp / "out",
+                     nullptr, &error));
+    CHECK_EQUAL(error, "");
+    std::string got;
+    CHECK(read_file(temp / "out/numbers.txt", &got) && got == text);
+}
+
+TEST(finds_damage_and_passwords_in_a_zip)
+{
+    TempFolder temp;
+    std::string error;
+    std::string zip = make_zip({{"a.txt", "some bytes", false}});
+    zip[zip.find("some")] = 'S';
+    CHECK(!unpack_zip(zip, temp / "out", nullptr, &error));
+    CHECK_CONTAINS(error, "a.txt is damaged in the ZIP file");
+    CHECK(!unpack_zip(make_zip({{"a.txt", "some bytes", false, {}, true}}), temp / "out", nullptr,
+                      &error));
+    CHECK_CONTAINS(error, "a.txt needs a password");
+}
+
+TEST(tells_progress_from_other_lines)
+{
+    std::vector<std::string> said;
+    Progress progress("Unpacking a: b.zip", [&](const std::string &line) { said.push_back(line); });
+    for (const double part : {0.0, 0.001, 0.5, 0.501, 2.0})
+        progress.at(part);
+    REQUIRE(said.size() == 3);
+    std::string what;
+    int percent = 0;
+    CHECK(read_progress(said[1], &what, &percent));
+    CHECK_EQUAL(what, "Unpacking a: b.zip");
+    CHECK_EQUAL(percent, 50);
+    for (const char *other : {"", " %", ": %", "Passed: 101 %", "a: b %", "one core does 50 %"})
+        CHECK(!read_progress(other, &what, &percent));
+}
+
 TEST(keeps_a_zip_inside_its_folder)
 {
     TempFolder temp;
-    for (const char *name :
-         {"../out.txt", "/out.txt", "a/../../out.txt", "C:\\out.txt", "..\\out.txt", "C:out.txt"})
+    for (const char *name : {"../out.txt", "/out.txt", "a/../../out.txt", "C:\\out.txt",
+                             "..\\out.txt", "C:out.txt", "a/.. /../out.txt"})
     {
         std::string error;
         CHECK(!unpack_zip(make_zip({{"good.txt", "good", false}, {name, "bad", false}}),

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PS5 App Tester - Runs the test program in several parts at the same time.
+# ORION App Tester - Runs the test program in several parts at the same time.
 # Copyright (C) 2026 BlackBearReloaded
 # SPDX-License-Identifier: GPL-3.0-or-later
 #

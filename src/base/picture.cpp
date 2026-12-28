@@ -1,4 +1,4 @@
-// PS5 App Tester - Pictures: reading, writing and comparing them.
+// ORION App Tester - Pictures: reading, writing and comparing them.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

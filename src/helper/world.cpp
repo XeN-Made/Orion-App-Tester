@@ -1,4 +1,4 @@
-// PS5 App Tester - The helper's line to the tester.
+// ORION App Tester - The helper's line to the tester.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

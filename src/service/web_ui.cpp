@@ -1,12 +1,14 @@
-// PS5 App Tester - The tester in a browser: a small web server with one page.
+// ORION App Tester - The tester in a browser: a small web server with one page.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "service/web_ui.hpp"
 
+#include "anyps5/zipped_app.hpp"
 #include "base/net.hpp"
 #include "base/text.hpp"
 #include "console/web.hpp"
+#include "service/picker.hpp"
 #include "service/texts.hpp"
 
 #include <algorithm>
@@ -218,7 +220,9 @@ class Server
         if (path == "guide")
             return {200, "text/plain; charset=utf-8", std::string(test_guide())};
         if (path == "api/state")
-            answer.body = desk_.state();
+            // Somebody at another computer would not see a window that opens on this one.
+            answer.body = "{\"picker\": " + json_bool(!options_.network && can_pick()) + ", " +
+                          desk_.state().substr(1);
         else if (path == "api/job")
         {
             std::int64_t from = 0;
@@ -276,8 +280,16 @@ class Server
         else if (path == "api/apps/add")
         {
             std::string id;
-            good = desk_.add_app(text("folder"), &id, &error);
-            answer.body = json_object({{"id", json::quote(id)}});
+            const bool zip = is_zip(path_of(text("folder")));
+            good = zip ? desk_.add_zip(text("folder"), &id, &error)
+                       : desk_.add_app(text("folder"), &id, &error);
+            answer.body = json_object({{"id", json::quote(id)}, {"unpacking", json_bool(zip)}});
+        }
+        else if (path == "api/pick" && !options_.network)
+        {
+            std::string chosen;
+            good = pick(text("what"), text("title"), text("from"), &chosen, &error);
+            answer.body = json_object({{"path", json::quote(chosen)}});
         }
         else if (path == "api/apps/forget")
             good = desk_.forget_app(text("app"), &error);

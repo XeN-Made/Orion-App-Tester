@@ -1,4 +1,4 @@
-// PS5 App Tester - Putting a helper's ELF into memory so that it can run here.
+// ORION App Tester - Putting a helper's ELF into memory so that it can run here.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

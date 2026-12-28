@@ -1,4 +1,4 @@
-// PS5 App Tester - Whether a helper's start-up code knows the console's firmware.
+// ORION App Tester - Whether a helper's start-up code knows the console's firmware.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

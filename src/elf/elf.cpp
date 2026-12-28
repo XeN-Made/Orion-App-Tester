@@ -1,4 +1,4 @@
-// PS5 App Tester - PS5 program files: ELF, and the signed container around it.
+// ORION App Tester - PS5 program files: ELF, and the signed container around it.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

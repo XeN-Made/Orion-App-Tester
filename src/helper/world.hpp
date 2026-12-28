@@ -1,4 +1,4 @@
-// PS5 App Tester - What surrounds a helper program while it runs here.
+// ORION App Tester - What surrounds a helper program while it runs here.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

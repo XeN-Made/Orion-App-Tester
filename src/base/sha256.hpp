@@ -1,4 +1,4 @@
-// PS5 App Tester - SHA-256 (from ORION Media Center).
+// ORION App Tester - SHA-256 (from ORION Media Center).
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

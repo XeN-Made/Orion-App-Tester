@@ -1,4 +1,4 @@
-// PS5 App Tester - Files that are part of the program: the web page and the guide to tests.
+// ORION App Tester - Files that are part of the program: the web page and the guide to tests.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

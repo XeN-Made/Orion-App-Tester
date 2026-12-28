@@ -1,4 +1,4 @@
-// PS5 App Tester - Starting other programs, and ending them.
+// ORION App Tester - Starting other programs, and ending them.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

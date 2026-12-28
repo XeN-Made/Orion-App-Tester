@@ -1,4 +1,4 @@
-// PS5 App Tester - The tester's own folder, and AnyPS5 inside it.
+// ORION App Tester - The tester's own folder, and AnyPS5 inside it.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

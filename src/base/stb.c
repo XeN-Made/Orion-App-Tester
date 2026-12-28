@@ -1,4 +1,4 @@
-// PS5 App Tester - The one place the vendored stb libraries are compiled.
+// ORION App Tester - The one place the vendored stb libraries are compiled.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

@@ -1,4 +1,4 @@
-// PS5 App Tester - What happened during a test, in order, with the time of each thing.
+// ORION App Tester - What happened during a test, in order, with the time of each thing.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

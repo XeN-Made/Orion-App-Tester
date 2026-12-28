@@ -1,4 +1,4 @@
-// PS5 App Tester - A helper that asks how much space the drives have.
+// ORION App Tester - A helper that asks how much space the drives have.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

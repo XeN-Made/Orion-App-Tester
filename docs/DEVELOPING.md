@@ -6,12 +6,12 @@
 | --- | --- |
 | `src/command` | The `ps5test` command: options, exit codes |
 | `src/script` | `script`: reads test files. `runner`: does the steps and decides. `spread`: several tests at once |
-| `src/anyps5` | `home`: installs AnyPS5. `app_files`: the app's copy, its PC version, a fresh console. `app_session`: the running app, its buttons, pictures and speed |
+| `src/anyps5` | `home`: installs AnyPS5. `app_files`: the app's copy, its PC version, a fresh console. `zipped_app`: apps in ZIP files. `app_session`: the running app, its buttons, pictures and speed |
 | `src/console` | The console around the app: the ELF loader, titles, messages, drives, web servers |
 | `src/helper` | Runs one helper program ("payload") in a process of its own |
 | `src/elf` | Reads PS5 programs, and takes them out of their signed container |
 | `src/hardware` | `pc`: this PC next to a PS5, and the lists of processors and graphics cards. `meter`: slows the app down, measures it, and makes the estimate |
-| `src/service` | `desk`: what the browser and an AI agent can do, the same for both. `web_ui` and `page.html`: the page and its server. `mcp`: the agents' server. `settings`: `settings.json` |
+| `src/service` | `desk`: what the browser and an AI agent can do, the same for both. `web_ui` and `page.html`: the page and its server. `mcp`: the agents' server. `picker`: the system's window for choosing a folder. `settings`: `settings.json` |
 | `src/check` | What can be told about an app without running it |
 | `src/report` | The page, `results.json` and `results.txt` |
 | `src/base` | Files, text, pictures, sockets, other programs |

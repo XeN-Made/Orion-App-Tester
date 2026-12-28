@@ -1,4 +1,4 @@
-// PS5 App Tester - Tests: the ps5test command as somebody types it, and setting it up.
+// ORION App Tester - Tests: the ps5test command as somebody types it, and setting it up.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

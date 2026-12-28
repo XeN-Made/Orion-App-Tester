@@ -1,4 +1,4 @@
-// PS5 App Tester - A helper that ends badly, in the way /data/fault.txt says.
+// ORION App Tester - A helper that ends badly, in the way /data/fault.txt says.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

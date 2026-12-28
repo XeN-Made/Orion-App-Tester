@@ -1,4 +1,4 @@
-// PS5 App Tester - Tests: helper programs, run for real.
+// ORION App Tester - Tests: helper programs, run for real.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

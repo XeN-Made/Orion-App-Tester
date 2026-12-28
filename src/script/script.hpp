@@ -1,4 +1,4 @@
-// PS5 App Tester - Test files: what a test sets up, does and expects.
+// ORION App Tester - Test files: what a test sets up, does and expects.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

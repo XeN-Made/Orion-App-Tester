@@ -1,4 +1,4 @@
-// PS5 App Tester - What an app could do to a console, told without running it.
+// ORION App Tester - What an app could do to a console, told without running it.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

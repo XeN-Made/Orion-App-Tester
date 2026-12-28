@@ -1,4 +1,4 @@
-// PS5 App Tester - The PC's files and errors, for the helper's console functions.
+// ORION App Tester - The PC's files and errors, for the helper's console functions.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

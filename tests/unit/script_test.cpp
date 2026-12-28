@@ -1,4 +1,4 @@
-// PS5 App Tester - Tests: reading test files.
+// ORION App Tester - Tests: reading test files.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

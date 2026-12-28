@@ -1,4 +1,4 @@
-// PS5 App Tester - The console's data layouts and numbers, as its programs are built with them.
+// ORION App Tester - The console's data layouts and numbers, as its programs have them.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

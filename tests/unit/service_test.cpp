@@ -1,4 +1,4 @@
-// PS5 App Tester - Tests: the web page's server, the agents' server, and what both share.
+// ORION App Tester - Tests: the web page's server, the agents' server, and what both share.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -402,7 +402,7 @@ TEST(serves_the_page_only_to_who_has_the_key)
         CHECK_CONTAINS(answer, "HTTP/1.1 404");
         CHECK(!contains(answer, "Test App") && !contains(answer, page.base));
     }
-    CHECK_CONTAINS(page.ask("GET", page.base), "<title>PS5 App Tester</title>");
+    CHECK_CONTAINS(page.ask("GET", page.base), "<title>ORION App Tester</title>");
     CHECK_CONTAINS(page.ask("GET", page.base), "frame-ancestors 'none'");
     CHECK_CONTAINS(page.ask("GET", page.base + "fonts/Inter-Regular.ttf"), "font/ttf");
     CHECK_CONTAINS(page.ask("GET", page.base + "fonts/none.ttf"), "HTTP/1.1 404");

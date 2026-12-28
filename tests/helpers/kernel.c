@@ -1,4 +1,4 @@
-// PS5 App Tester - A helper with the PS5 payload SDK's direct system calls in it.
+// ORION App Tester - A helper with the PS5 payload SDK's direct system calls in it.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

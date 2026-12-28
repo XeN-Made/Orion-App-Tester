@@ -1,4 +1,4 @@
-// PS5 App Tester - The app under test while it runs: buttons, pictures, speed.
+// ORION App Tester - The app under test while it runs: buttons, pictures, speed.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

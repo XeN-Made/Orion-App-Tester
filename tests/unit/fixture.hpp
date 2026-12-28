@@ -1,4 +1,4 @@
-// PS5 App Tester - A test console with a stand-in app on it, for the tester's own tests.
+// ORION App Tester - A test console with a stand-in app on it, for the tester's own tests.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -15,6 +15,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace tester::testing
 {
@@ -29,6 +30,21 @@ std::string make_self(const std::string &elf, std::uint64_t extra = 0);
 // An app's folder as a developer has it: title ID TEST00001, "Test App", with launch.elf. Its
 // eboot.bin is a signed program, though not one that the stand-in app has anything to do with.
 Package make_app(const fs::path &folder);
+
+// A file for a ZIP. Its bytes are stored as they are; or in one of deflate's blocks, or as packed,
+// which is them deflated by somebody else.
+struct Packed
+{
+    std::string name;
+    std::string bytes;
+    bool deflated = false;
+    std::string packed = {};
+    bool secret = false; // says it has a password
+};
+
+std::string make_zip(const std::vector<Packed> &files);
+// A folder with all that is in it, below a folder of this name in the ZIP.
+std::vector<Packed> packed_folder(const fs::path &folder, const std::string &below);
 
 // A port nobody listens on, so that tests can run at the same time.
 int free_port();

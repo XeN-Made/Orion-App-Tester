@@ -1,10 +1,11 @@
-// PS5 App Tester - The tester's own folder, and AnyPS5 inside it.
+// ORION App Tester - The tester's own folder, and AnyPS5 inside it.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "anyps5/home.hpp"
 
 #include "base/process.hpp"
+#include "base/progress.hpp"
 #include "base/sha256.hpp"
 #include "base/text.hpp"
 #include "base/zip.hpp"
@@ -211,9 +212,12 @@ bool install_engine(const Home &wanted, const fs::path &from, const Say &say, st
     std::error_code code;
     fs::permissions(home.converter(), fs::perms::owner_all, fs::perm_options::add, code);
 #endif
-    say("Unpacking the console's libraries");
     Copied unpacked;
-    if (!unpack_zip(libraries, home.engine(), &unpacked, error))
+    Zip zip;
+    Progress progress("Unpacking the console's libraries", say);
+    if (!zip.open_bytes(libraries, error) ||
+        !unpack_zip(
+            zip, "", home.engine(), [&](double part) { progress.at(part); }, &unpacked, error))
         return false;
     std::error_code missing;
     if (!fs::is_directory(home.libraries(), missing))
@@ -243,27 +247,38 @@ bool download_engine(const Home &home, const std::string &address, const Say &sa
     const fs::path folder = home.root / "download";
     std::error_code code;
     fs::create_directories(folder, code);
+    const std::uint64_t all = release.converter.size + release.libraries.size;
+    std::uint64_t before = 0;
+    Progress progress("Downloading AnyPS5, " + show_size(all), say);
+    progress.at(0.0);
     for (const ReleaseFile &file : {release.converter, release.libraries})
     {
-        say(std::string("Fetching ") + file.name + " (" + show_size(file.size) + ")");
+        const fs::path target = folder / file.name;
+        if (!remove_tree(target, error)) // what a stopped download left would count as progress
+            return false;
         ProcessOptions options;
         options.program = curl;
-        options.arguments = {"--fail",
-                             "--location",
-                             "--silent",
-                             "--show-error",
-                             "--output",
-                             text_of(folder / file.name),
-                             address + "/" + file.name};
-        std::string printed;
-        int exit_code = 0;
-        if (!run_program(options, 30 * 60 * 1000, &printed, &exit_code, error))
+        // It gives up when nothing comes for a minute, however long the whole takes.
+        options.arguments = {"--fail",       "--location",    "--silent",
+                             "--show-error", "--speed-time",  "60",
+                             "--output",     text_of(target), address + "/" + file.name};
+        options.pipe = true;
+        Process process;
+        if (!process.start(options, error))
             return false;
-        if (exit_code != 0)
+        while (!process.wait(200))
+            if (const std::uint64_t got = fs::file_size(target, code); !code)
+                progress.at(static_cast<double>(before + got) / static_cast<double>(all));
+        std::string printed;
+        char buffer[1024];
+        while (const std::size_t got = process.read(buffer, sizeof(buffer)))
+            printed.append(buffer, got);
+        if (process.exit_code() != 0)
         {
             *error = std::string("cannot fetch ") + file.name + ": " + std::string(trim(printed));
             return false;
         }
+        before += file.size;
     }
     return install_engine(home, folder, say, error) && remove_tree(folder, error);
 }

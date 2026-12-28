@@ -1,4 +1,4 @@
-// PS5 App Tester - The tester in a browser: a small web server with one page.
+// ORION App Tester - The tester in a browser: a small web server with one page.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

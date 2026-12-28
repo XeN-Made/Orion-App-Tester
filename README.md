@@ -1,8 +1,17 @@
-# PS5 App Tester
+# ORION App Tester
 
-`ps5test` tests PS5 homebrew apps on a PC. You write down what the app should do. The tester
+ORION App Tester (`ps5test`) tests PS5 homebrew apps on a PC. You write down what the app should do. The tester
 runs the app, presses its buttons, plays the rest of the console, and writes a report that says
 what passed, what failed and why, with pictures.
+
+It can also read an app you got from somebody else, without starting it, and say what that app
+[could do to your console](#is-an-app-safe).
+
+![The page of the tester, with an app chosen and the PS5 models to test it like](docs/pictures/test-an-app.png)
+
+It was mostly made to test [ORION Media Center](https://github.com/XeN-Made/Orion-Media-Center), a
+launcher for the PS5, much faster than with a console alone. It is published in case it is of use to
+other developers.
 
 A test looks like this:
 
@@ -44,6 +53,11 @@ should be released without having run there. The tester is for all the times in 
 
 If your app is small and you try all of it by hand in a minute, a console is enough.
 
+You do not develop apps? Then *Is it safe?* may still be for you. Before an app from a forum or a
+chat goes onto your PS5, the tester reads its programs on your PC and says in plain words whether it
+goes near the internal storage, the system's files or the kernel, what it has inside, which web
+addresses are in it, and which firmwares it was made for. See [below](#is-an-app-safe).
+
 ## Getting started
 
 1. Unpack the ZIP into a folder of its own and double-click `ps5test.exe`. A small window opens, and
@@ -51,10 +65,13 @@ If your app is small and you try all of it by hand in a minute, a console is eno
    your PC: *More info*, then *Run anyway*.)
 2. *Download and install* fetches [AnyPS5](https://github.com/boykopovar/AnyPS5), the program that
    turns PS5 apps into PC programs, from its own release page (136 MB, 400 MB on the drive).
-3. *Add an app*: choose your app's folder, the one that goes into `/data/homebrew` on a console, with
-   `eboot.bin` and `sce_sys` in it.
+3. *Add a folder* takes your app's folder, the one that goes into `/data/homebrew` on a console, with
+   `eboot.bin` and `sce_sys` in it. *Add a ZIP* takes the ZIP file an app came in, as long as it has
+   no password.
 4. *Quick test* starts the app, keeps it running and presses some buttons. The first time takes
    longer, because the app is converted.
+
+For *Is it safe?* and *Check the package* you can leave out step 2.
 
 Then use the app under *Try it out*, make a test of what you did there, and run it whenever you have
 changed something.
@@ -72,6 +89,8 @@ with a current driver that has Vulkan. For Linux, see [below](#linux-and-macos).
 | Reports | The last 30 runs, with pictures and logs |
 | Settings | Also for the command line and for agents, with how this PC compares with a PS5 |
 | AI agents | What to copy into your agent's settings |
+
+![The running app beside a controller to click on](docs/pictures/try-it-out.png)
 
 The page comes from the tester on your own PC and is not on the internet. With
 `ps5test ui --network` other computers in your network can use it too, for example a Mac: the tests
@@ -98,12 +117,17 @@ ps5test run C:\path\to\PPSA12345 first.ps5test
 | `ps5test setup` | Installs AnyPS5, or says what is missing. `--from <folder>` takes the two files of its release from there |
 | `ps5test mcp` | The server for AI agents, which start it themselves |
 
+Where it says app folder, a ZIP file with that folder in it does as well. It is unpacked into the
+tester's own folder.
+
 `ps5test --help` lists the options. `--hardware ps5` runs the tests like a
 PS5, `ps5-slim` and `ps5-pro` like those models.
 
 The report is in `ps5test-report\index.html`. The exit code is 0 when everything passed, 1 when
 something failed and 2 when the tests could not run, so a build script can use it. `results.json` in
 the report's folder has the same results as the page, for other programs.
+
+![A report: every step of a test, and the pictures it took](docs/pictures/report.png)
 
 [docs/TESTS.md](docs/TESTS.md) has everything a test can do and expect.
 [examples/basics](examples/basics) has tests to begin with. The project's repository also has the
@@ -129,6 +153,8 @@ run, whatever the tests say. Warnings and notes do not.
 every program in the app's folder, those with another kind of file's name and those inside other
 programs too, and starts none of them. Every report of a run has the same section.
 
+![What the tester says about an app that was made to look bad](docs/pictures/is-it-safe.png)
+
 | Result | What it means |
 | --- | --- |
 | Could damage a console | It names the internal storage as a device, loads code into the kernel, or mounts drives and names the system's folders. Those can leave a console unable to start |
@@ -142,6 +168,18 @@ the calls from `main()` on and counts only what they lead to. A program whose na
 **This is no proof, and the tester is no sandbox.** Somebody who means harm can hide it, and nobody
 can know in advance whether a console will crash. An app that runs in the tester runs on your PC with
 your rights: look first, and do not run what you do not trust.
+
+### Which firmware does it need?
+
+The same look says which firmwares the app's files were made for:
+
+- The app's program names the SDK it was made with. A console with an older firmware usually refuses
+  it, unless somebody has changed (backported) it.
+- A helper made with the payload SDK has a list of the firmwares it knows in its start-up code, and
+  ends at once on any other. The tester reads that list.
+
+Whether everything in the app works on your firmware, only a console with it can show. Many files say
+nothing about it, and then the tester says that.
 
 ## What plays the console
 
@@ -199,12 +237,14 @@ release, check these on a console:
 
 ## Linux and macOS
 
-The tester has a Linux version (x86-64, glibc 2.38 or newer, such as Ubuntu 24.04 or Debian 13). It
-passes its own tests, and `setup` installs AnyPS5's Linux version. **Testing an app there has not
+The tester has a Linux version (x86-64, glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12). It
+passes its own tests and `check` and `safety` work, and `setup` installs AnyPS5's Linux version.
+Unpack the `tar.gz` and start `./ps5test ui`. The system's own window for choosing a folder opens
+where `zenity` or `kdialog` is installed; otherwise the page has a list. **Testing an app there has not
 been tried yet**, so please say how it goes.
 
-There is no macOS version. A Mac can use the page of a tester on another PC, see
-[above](#in-the-browser).
+There is no macOS version: AnyPS5, which runs the apps, has none. A Mac can use the page of a tester
+on another PC, see [above](#in-the-browser).
 
 ## Building
 

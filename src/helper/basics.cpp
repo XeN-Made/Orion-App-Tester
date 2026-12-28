@@ -1,4 +1,4 @@
-// PS5 App Tester - Memory, text, numbers and mathematics for helper programs.
+// ORION App Tester - Memory, text, numbers and mathematics for helper programs.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -21,6 +21,9 @@ __asm__(".symver asinf, asinf@GLIBC_2.2.5");
 __asm__(".symver atan2f, atan2f@GLIBC_2.2.5");
 __asm__(".symver log10f, log10f@GLIBC_2.2.5");
 __asm__(".symver sqrtf, sqrtf@GLIBC_2.2.5");
+__asm__(".symver fmod, fmod@GLIBC_2.2.5");
+__asm__(".symver fmodf, fmodf@GLIBC_2.2.5");
+__asm__(".symver hypot, hypot@GLIBC_2.2.5");
 #endif
 
 namespace tester::helper

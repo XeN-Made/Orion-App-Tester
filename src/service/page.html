@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PS5 App Tester</title>
+<title>ORION App Tester</title>
 <style>
 @font-face { font-family: Inter; font-weight: 400; src: url(fonts/Inter-Regular.ttf); font-display: swap; }
 @font-face { font-family: Inter; font-weight: 600; src: url(fonts/Inter-SemiBold.ttf); font-display: swap; }
@@ -89,13 +89,16 @@ summary { cursor: pointer; color: var(--soft); }
 .notice { background: var(--bad-back); color: var(--bad); border-radius: 11px; padding: 12px 15px; margin: 0 0 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .line { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line); }
 .line:first-child { border-top: 0; }
-.line > .tag { min-width: 72px; text-align: center; }
+.line > .tag { min-width: 84px; text-align: center; }
 .line .name { font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .line .more { font-weight: 400; font-size: 13.5px; color: var(--soft); white-space: pre-wrap; }
 .line > .soft { white-space: nowrap; }
 .figures { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 8px 0 2px; font-weight: 400; }
 .figures div { font-size: 13px; color: var(--soft); min-width: 92px; }
 .figures b { display: block; font-size: 17px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.bar { margin-top: 16px; font-size: 14px; }
+.bar i { display: block; height: 8px; border-radius: 8px; background: var(--line); margin-top: 8px; overflow: hidden; }
+.bar i::before { content: ""; display: block; height: 100%; width: var(--part, 0%); background: var(--accent-up); border-radius: 8px; transition: width .3s linear; }
 .figures i { display: block; height: 4px; border-radius: 4px; background: var(--line); margin-top: 5px; overflow: hidden; }
 .figures i::before { content: ""; display: block; height: 100%; width: var(--part); background: var(--accent-up); border-radius: 4px; }
 
@@ -190,7 +193,7 @@ dialog::backdrop { background: rgb(5 7 12 / .6); }
 <header>
   <div class="brand">
     <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#3f63f0"/><path d="M12 28V12h9.500a5.5 5.5 0 0 1 0 11H17" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="m22 28 3 3 6-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <h1>PS5 App Tester</h1>
+    <h1>ORION App Tester</h1>
   </div>
   <nav role="tablist" aria-label="Sections">
     <button role="tab" data-tab="run"><svg class="i"><use href="#i-run"/></svg>Test an app</button>
@@ -209,16 +212,19 @@ dialog::backdrop { background: rgb(5 7 12 / .6); }
     <h2>First, install AnyPS5</h2>
     <p>The tester uses AnyPS5, a separate free program (GPL-2.0), to turn a PS5 app into one for this PC. It comes from its own page on GitHub and is checked before it is installed.</p>
     <div class="row"><button class="main" id="install"><svg class="i"><use href="#i-get"/></svg>Download and install</button><span class="soft small" id="engine-size"></span></div>
+    <div class="bar" id="engine-bar" hidden><div class="row"><span class="grow" role="status"></span><button class="link" type="button">Cancel</button></div><i></i></div>
   </section>
 
   <div id="picker" class="card">
     <label for="app">App</label>
     <div class="row">
       <div class="grow"><select id="app"></select></div>
-      <button id="add"><svg class="i"><use href="#i-add"/></svg>Add an app…</button>
+      <button id="add"><svg class="i"><use href="#i-add"/></svg>Add a folder…</button>
+      <button id="add-zip"><svg class="i"><use href="#i-add"/></svg>Add a ZIP…</button>
       <button id="forget" class="link">Take off the list</button>
     </div>
     <p class="soft small" id="app-about" style="margin:8px 0 0"></p>
+    <div class="bar" id="add-bar" hidden><div class="row"><span class="grow" role="status"></span><button class="link" type="button">Cancel</button></div><i></i></div>
   </div>
 
   <section data-page="run">
@@ -304,7 +310,7 @@ dialog::backdrop { background: rgb(5 7 12 / .6); }
       <div class="field"><label for="set-engine">An AnyPS5 build of your own</label><input type="text" id="set-engine" autocomplete="off"><p class="soft">Its folder, with the converter and <code>libs</code> in it. Empty: the release this tester was made for.</p></div>
       <div class="row"><button class="main"><svg class="i"><use href="#i-save"/></svg>Save</button><span class="soft small" id="set-state" role="status"></span></div>
     </form>
-    <div class="card"><h3>This tester</h3><p class="soft small" id="about"></p><button id="quit">End PS5 App Tester</button></div>
+    <div class="card"><h3>This tester</h3><p class="soft small" id="about"></p><button id="quit">End ORION App Tester</button></div>
   </section>
 
   <section data-page="agents" hidden>
@@ -335,13 +341,13 @@ const $ = id => document.getElementById(id);
 const make = (tag, text, kind) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (kind) e.className = kind; return e; };
 const icon = (name, kind = "i") => { const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), use = document.createElementNS(NS, "use"); use.setAttribute("href", "#" + name); svg.append(use); if (kind) svg.setAttribute("class", kind); svg.setAttribute("aria-hidden", "true"); return svg; };
 const size = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB";
-let state = null, app = localStorage.getItem("app") || "", next = 0, jobId = 0, polling = false;
+let state = null, app = localStorage.getItem("app") || "", next = 0, jobId = 0, polling = false, wanted = "", bring = "";
 
 async function call(path, body) {
   let answer;
   try {
     answer = await fetch(path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
-  } catch { throw new Error("PS5 App Tester does not answer. Start it again and open the address it prints."); }
+  } catch { throw new Error("ORION App Tester does not answer. Start it again and open the address it prints."); }
   const value = await answer.json();
   if (!answer.ok) throw new Error(value.error);
   return value;
@@ -401,11 +407,12 @@ async function refresh() {
   state = await call("api/state");
   $("engine").hidden = state.engine.ready;
   $("engine-size").textContent = size(state.engine.size) + " to download, 400 MB on the drive";
+  if (wanted && state.apps.some(each => each.id === wanted)) { app = wanted; wanted = ""; localStorage.setItem("app", app); }
   if (!current()) app = state.apps.length ? state.apps[0].id : "";
   $("app").replaceChildren(...state.apps.map(each => { const o = make("option", `${each.name} (${each.id})`); o.value = each.id; o.selected = each.id === app; return o; }));
   if (!state.apps.length) $("app").append(make("option", "No app yet"));
   const mine = current();
-  $("app-about").textContent = !mine ? "Add your app's folder: the one that goes into /data/homebrew on a console, with eboot.bin and sce_sys in it."
+  $("app-about").textContent = !mine ? "Add the app's folder, the one that goes into /data/homebrew on a console, or the ZIP file it came in."
     : mine.error ? mine.error : mine.folder + (mine.version ? ", version " + mine.version : "");
   const pc = state.pc;
   const times = value => value.toFixed(1) + " times";
@@ -444,7 +451,7 @@ const consoleName = id => (state.consoles.find(each => each.id === id) || { name
 
 // ---- Runs ----
 async function begin(path, body) {
-  await call(path, body); next = 0; jobId = 0; $("job-lines").textContent = "";
+  await call(path, body); next = 0; jobId = 0; $("job-lines").textContent = ""; $("job-more").open = false; bring = "start";
   show("run"); if (!polling) poll();
 }
 async function poll() {
@@ -463,19 +470,35 @@ async function poll() {
   try { await refresh(); } catch (error) { complain(error); }
 }
 function showJob(job) {
-  const kind = { run: "Testing ", check: "Checking ", safety: "Is it safe? ", open: "Open: ", setup: "Installing " }[job.kind];
-  $("job").hidden = false; $("job-title").textContent = kind + job.title; $("stop").hidden = !job.running;
+  const kind = { run: "Testing ", check: "Checking ", safety: "Is it safe? ", open: "Open: ", setup: "Installing ", unpack: "Unpacking " }[job.kind];
+  const aside = { setup: "engine-bar", unpack: "add-bar" }[job.kind];
+  for (const id of ["engine-bar", "add-bar"]) $(id).hidden = id !== aside || !job.running;
+  if (aside && job.running) showBar(aside, job);
+  $("job").hidden = !!aside && (job.running || job.stopped || job.exitCode === 0); $("job-title").textContent = kind + job.title; $("stop").hidden = !job.running;
   const safe = job.kind === "safety" && job.results && !job.running ? job.results.safety : null;
   const word = safe ? safe.headline : job.running ? "Running" : job.stopped ? "Stopped" : job.exitCode === 0 ? (job.kind === "run" ? "Passed" : "Done") : job.exitCode === 1 ? "Failed" : "Could not run";
   $("job-state").textContent = word; $("job-state").className = "tag " + (safe ? riskTag(safe.risk) : job.running ? "busy" : job.stopped ? "" : job.exitCode === 0 ? "good" : "bad");
   if (job.lines.length) { const box = $("job-lines"), end = box.scrollHeight - box.scrollTop - box.clientHeight < 30; box.textContent += job.lines.join("\n") + "\n"; if (end) box.scrollTop = box.scrollHeight; }
   const now = job.lines.filter(line => /^\S/.test(line)).pop(); if (now) $("job-now").textContent = now; $("job-now").hidden = !job.running;
-  $("job-more").open = $("job-more").open || !["run", "safety"].includes(job.kind) || (!job.running && !job.results);
+  if (!$("job").hidden) $("job-more").open = $("job-more").open || !["run", "safety"].includes(job.kind) || (!job.running && !job.results);
   $("job-report").hidden = !job.results; $("job-link").href = `reports/${encodeURIComponent(job.report)}/`;
-  $("job-tests").replaceChildren(...(safe ? safetyLines(safe) : job.results ? job.results.tests.map(testLine) : []));
+  $("job-tests").replaceChildren(...(safe ? safetyLines(safe, job.results.firmware) : job.results ? job.results.tests.map(testLine) : []));
+  // Where the click was the results would be out of sight: once as it starts, once as it ends.
+  if (!$("job").hidden && (bring === "start" || (bring === "end" && !job.running))) { bring = job.running ? "end" : ""; $("job").scrollIntoView(); }
+}
+function showBar(id, job) {
+  const at = job.progress, box = $(id);
+  if (job.lines.length) box.dataset.line = job.lines[job.lines.length - 1];
+  box.querySelector("span").textContent = at ? `${at.what}: ${at.percent} %` : box.dataset.line || "One moment…";
+  if (at) box.querySelector("i").style.setProperty("--part", at.percent + "%");
 }
 const riskTag = risk => ({ danger: "bad", careful: "close", note: "good", none: "good" })[risk] || "";
-function safetyLines(safety) {
+function firmwareLine(firmware) {
+  const line = make("div", undefined, "line"), name = make("div", firmware.headline, "name"), more = make("details", undefined, "more");
+  more.append(make("summary", "What the files say"), make("div", firmware.details.join("\n\n"))); name.append(more);
+  line.append(make("span", "Firmware", "tag"), name); return line;
+}
+function safetyLines(safety, firmware) {
   const words = { danger: "Danger", careful: "Careful", note: "Note" };
   return [make("p", safety.advice), ...safety.findings.map(finding => {
     const line = make("div", undefined, "line"), name = make("div", finding.title, "name");
@@ -483,7 +506,7 @@ function safetyLines(safety) {
     if (finding.where.length) { const where = make("details", undefined, "more"); where.append(make("summary", finding.where.length === 1 ? "In 1 file" : `In ${finding.where.length} files`), make("div", finding.where.join("\n"))); name.append(where); }
     line.append(make("span", words[finding.risk], "tag " + (finding.risk === "note" ? "" : riskTag(finding.risk))), name);
     return line;
-  }), make("p", safety.limits, "soft small")];
+  }), ...(firmware ? [firmwareLine(firmware)] : []), make("p", safety.limits, "soft small")];
 }
 function testLine(test) {
   const line = make("div", undefined, "line"), name = make("div", test.name, "name");
@@ -523,9 +546,9 @@ async function look(path) {
   try {
     const here = await call("api/folders?path=" + encodeURIComponent(path));
     $("browse-path").value = here.path; $("browse-list").replaceChildren();
-    const entry = (name, to, mark) => { const button = make("button"); button.type = "button"; button.append(icon("i-folder"), make("span", name)); if (mark) button.append(make("span", "PS5 app", "tag good")); button.onclick = () => look(to); $("browse-list").append(button); };
+    const entry = (name, to, mark, then) => { const button = make("button"); button.type = "button"; button.append(icon("i-folder"), make("span", name)); if (mark) button.append(make("span", mark, "tag good")); button.onclick = then || (() => look(to)); $("browse-list").append(button); };
     if (here.up) entry("↑ Up", here.up);
-    for (const each of here.entries) entry(each.name, each.path, each.app);
+    for (const each of here.entries) if (!each.zip || chosen.needsApp) entry(each.name, each.path, each.app ? "PS5 app" : each.zip ? "ZIP" : "", each.zip ? () => finish(each.path) : null);
     $("browse-ok").disabled = !here.path || (chosen.needsApp && !here.app);
   } catch (error) { $("browse-error").textContent = error.message; $("browse-error").hidden = false; $("browse-ok").disabled = true; }
 }
@@ -535,7 +558,18 @@ function choose(title, ok, needsApp, from, work) {
 }
 $("browse-form").onsubmit = event => { event.preventDefault(); look($("browse-path").value); };
 $("browse-cancel").onclick = () => $("browse").close();
-$("browse-ok").onclick = async () => { try { await chosen.work($("browse-path").value); $("browse").close(); await refresh(); } catch (error) { $("browse-error").textContent = error.message; $("browse-error").hidden = false; } };
+async function finish(path) { try { await chosen.work(path); $("browse").close(); await refresh(); } catch (error) { $("browse-error").textContent = error.message; $("browse-error").hidden = false; } }
+$("browse-ok").onclick = () => finish($("browse-path").value);
+// The system's own window where there is one, else the list above.
+async function ask(what, title, ok, needsApp, from, work) {
+  if (!state.picker) return choose(title, ok, needsApp, from, work);
+  const { path } = await call("api/pick", { what, title, from });
+  if (path) { await work(path); await refresh(); }
+}
+async function addApp(path) {
+  const added = await call("api/apps/add", { folder: path }); wanted = added.id;
+  if (added.unpacking) { next = 0; jobId = 0; $("job-lines").textContent = ""; $("add-bar").dataset.line = ""; bring = "start"; if (!polling) poll(); }
+}
 
 // ---- Writing tests ----
 let files = [];
@@ -605,6 +639,8 @@ on("live-look", picture);
 on("live-keep", async () => { const text = "test What I did\n" + done.join("\n") + "\nexpect app\npicture at the end\n"; show("tests"); await loadTests(); edit({ name: "new", text, mistakes: "" }); $("test-state").textContent = "Not saved"; });
 
 // ---- The rest ----
+for (const id of ["engine-bar", "add-bar"]) $(id).querySelector("button").onclick = () => call("api/stop", {}).catch(complain);
+on("add-zip", () => ask("zip", "Choose the ZIP file with the app", "Add this app", true, "", addApp));
 on("install", () => begin("api/setup", {}));
 on("run", () => begin("api/run", { app, hardware: hardware() }));
 on("quick", () => begin("api/run", { app, hardware: hardware(), quick: true }));
@@ -613,8 +649,8 @@ on("safety", () => begin("api/safety", { app }));
 on("open", () => begin("api/open", { app }));
 on("stop", () => call("api/stop", {}));
 on("forget", async () => { await call("api/apps/forget", { app }); await refresh(); });
-on("add", () => choose("Choose your app's folder", "Add this app", true, "", async folder => { app = (await call("api/apps/add", { folder })).id; localStorage.setItem("app", app); }));
-on("tests-folder", () => choose("Choose the folder with this app's tests", "Use this folder", false, current().folder, async folder => { await call("api/apps/tests", { app, tests: folder }); await refresh(); await loadTests(); }));
+on("add", () => ask("folder", "Choose the app's folder", "Add this app", true, "", addApp));
+on("tests-folder", () => ask("folder", "Choose the folder with this app's tests", "Use this folder", false, current().folder, async folder => { await call("api/apps/tests", { app, tests: folder }); await refresh(); await loadTests(); }));
 on("tests-new", () => edit({ name: "", text: "test Starts and shows something\nstart\nwait 2s\npicture start\n", mistakes: "" }));
 on("test-save", save);
 on("test-run", async () => { const file = await save(); await begin("api/run", { app, tests: [file], hardware: hardware() }); });
@@ -626,7 +662,7 @@ $("settings-form").onsubmit = async event => {
     await refresh(); pickHardware(state.settings.hardware); $("set-state").textContent = "Saved";
   } catch (error) { complain(error); }
 };
-on("quit", async () => { await call("api/quit", {}); document.querySelector("main").replaceChildren(make("h2", "PS5 App Tester has ended"), make("p", "You can close this page.", "soft")); });
+on("quit", async () => { await call("api/quit", {}); document.querySelector("main").replaceChildren(make("h2", "ORION App Tester has ended"), make("p", "You can close this page.", "soft")); });
 $("guide").href = "guide";
 for (const button of document.querySelectorAll("[data-copy]")) button.onclick = async () => {
   const from = $(button.dataset.copy), word = button.querySelector("span");

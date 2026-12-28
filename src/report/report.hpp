@@ -1,10 +1,11 @@
-// PS5 App Tester - The results of a run: a page to read, and a file for other programs.
+// ORION App Tester - The results of a run: a page to read, and a file for other programs.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
 
 #include "check/check.hpp"
+#include "check/firmware.hpp"
 #include "check/safety.hpp"
 #include "script/runner.hpp"
 
@@ -25,6 +26,7 @@ struct RunResult
     Hardware hardware;  // what of the PC the app got
     std::vector<Finding> findings;
     Safety safety;            // what it could do to a console; says nothing about passing
+    Firmware firmware;        // which one it was made for
     bool only_safety = false; // it was read and not run
     std::vector<TestResult> tests;
     std::size_t planned = 0; // with fewer results than this, the run was stopped half way

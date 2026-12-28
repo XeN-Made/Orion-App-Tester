@@ -1,4 +1,4 @@
-// PS5 App Tester - printf, fopen and their family, as a helper program calls them.
+// ORION App Tester - printf, fopen and their family, as a helper program calls them.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 

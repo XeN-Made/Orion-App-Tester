@@ -1,4 +1,4 @@
-// PS5 App Tester - What the tester remembers: its settings, and the apps it knows.
+// ORION App Tester - What the tester remembers: its settings, and the apps it knows.
 // Copyright (C) 2026 BlackBearReloaded
 // SPDX-License-Identifier: GPL-3.0-or-later
 
