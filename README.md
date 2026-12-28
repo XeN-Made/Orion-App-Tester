@@ -13,6 +13,8 @@ It was mostly made to test [ORION Media Center](https://github.com/XeN-Made/Orio
 launcher for the PS5, much faster than with a console alone. It is published in case it is of use to
 other developers.
 
+Questions, ideas and bug reports: the [ORION Discord](https://discord.gg/SS7N7ukzQv).
+
 A test looks like this:
 
 ```
@@ -246,6 +248,13 @@ been tried yet**, so please say how it goes.
 
 There is no macOS version: AnyPS5, which runs the apps, has none. A Mac can use the page of a tester
 on another PC, see [above](#in-the-browser).
+
+## Questions and bugs
+
+Ask on the [ORION Discord](https://discord.gg/SS7N7ukzQv), which is also the place for ORION App Tester, or open an
+[issue](https://github.com/XeN-Made/Orion-App-Tester/issues) here. For a bug, say which app and which
+version of the tester, and on which system. The report's folder (`ps5test-report`) helps a lot. Look
+through it first: it can name folders on your PC, and with them your user name.
 
 ## Building
 
