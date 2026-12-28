@@ -40,7 +40,8 @@ constexpr const char *kUsage = R"(ps5test - tests a PS5 homebrew app on this PC
   ps5test ui                              the tester in your browser
   ps5test run <app folder> [tests]...     run tests: files, or folders of *.ps5test files;
                                           without any, three quick ones that suit every app
-  ps5test check <app folder>              look at the package without running it
+  ps5test check <app folder>              would a console accept the package?
+  ps5test safety <app folder>             could it harm a console? Reads the app, does not run it
   ps5test open <app folder> [test file]   try the app by hand, set up as the file's first test
   ps5test setup --from <folder>           install AnyPS5 from its two release files
   ps5test setup --download                fetch these two files from AnyPS5's own page first
@@ -66,13 +67,14 @@ The app folder is the one that goes to /data/homebrew on a console: eboot.bin, s
 Settings made in the browser hold here too; an option goes before them.
 
 Exit code: 0 all passed, 1 something failed, 2 the tests could not run.
+Of safety: 0 nothing risky was found, 1 something was, 2 it could not look.
 )";
 
 struct Options
 {
     std::vector<std::string> words; // everything that is no option
     fs::path home = usual_home();
-    fs::path report = "ps5test-report";
+    fs::path report;  // empty: ps5test-report, or none for safety
     fs::path program; // for the tester's own tests: a PC program to use as the app
     fs::path engine;
     fs::path from;
@@ -374,8 +376,28 @@ class Command
         return good ? kAllWell : kFailed;
     }
 
+    // Needs no AnyPS5 and starts nothing, so it suits apps from people one does not know.
+    int safety()
+    {
+        std::string error;
+        if (!open_package(&error))
+            return complain(error);
+        RunResult result;
+        result.app = package_;
+        result.when = time_now();
+        result.only_safety = true;
+        result.safety = check_safety(package_.folder);
+        if (!options_.report.empty() && (!make_report_folder(options_.report, &error) ||
+                                         !write_report(result, options_.report, &error)))
+            return complain(error);
+        say(report_text(result));
+        return result.safety.risk() >= Risk::careful ? kFailed : kAllWell;
+    }
+
     int run()
     {
+        if (options_.report.empty())
+            options_.report = "ps5test-report";
         const auto began = std::chrono::steady_clock::now();
         std::string error;
         const Ps5Model *const console = console_called(options_.hardware);
@@ -407,6 +429,7 @@ class Command
             std::min(options_.at_once, static_cast<int>(result.planned));
         result.engine = options_.program.empty() ? home_.engine_name() : "";
         result.findings = check_package(package_, folders().imports());
+        result.safety = check_safety(package_.folder);
         result.hardware = hardware_ = hardware_for(options_.settings, options_.hardware);
         if (console != nullptr)
             say(std::string("Like a ") + console->name + ": " + profile_text(hardware_));
@@ -604,6 +627,8 @@ int run_verb(Options options)
         return command.mcp();
     if (verb == "check")
         return command.check();
+    if (verb == "safety")
+        return command.safety();
     if (verb == "open")
         return command.open();
     if (verb == "setup")

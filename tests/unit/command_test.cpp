@@ -189,6 +189,23 @@ TEST(fails_a_package_a_console_would_not_take)
     CHECK_CONTAINS(desk.printed, "Nothing was found.");
 }
 
+TEST(says_whether_an_app_could_harm_a_console)
+{
+    Desk desk;
+    CHECK_EQUAL(desk.type({"safety", "TEST00001"}), 0);
+    CHECK_CONTAINS(desk.printed, "Nothing risky was found");
+    write_file(desk.package.folder / "harm.elf", helper_elf("harm"));
+    CHECK_EQUAL(desk.type({"safety", "TEST00001", "--report", "look"}), 1);
+    CHECK_CONTAINS(desk.printed, "Could damage a console");
+    std::string page;
+    REQUIRE(read_file(desk.temp / "look/index.html", &page));
+    CHECK_CONTAINS(page, "danger");
+    CHECK_CONTAINS(page, "/dev/sflash0");
+    // A run says it as well, and passes or fails for other reasons.
+    CHECK_EQUAL(desk.run("loader off\ntest One\nstart\n"), 0);
+    CHECK_CONTAINS(desk.printed, "On a console: could damage a console");
+}
+
 TEST(fills_in_the_version_of_the_app)
 {
     Desk desk;

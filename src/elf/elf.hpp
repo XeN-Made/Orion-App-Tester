@@ -65,6 +65,8 @@ struct File
     std::vector<Symbol> imports;     // its dynamic symbols, defined ones too
     std::vector<Symbol> symbols;     // the full table; empty once stripped
     std::vector<Relocation> relocations;
+    std::uint64_t names_offset = 0; // the texts its dynamic symbols are named with
+    std::uint64_t names_size = 0;
     std::uint64_t init_array = 0; // addresses and byte counts, 0 when there is none
     std::uint64_t init_array_size = 0;
     std::uint64_t fini_array = 0;

@@ -48,7 +48,9 @@ a { color: inherit; }
 .tag { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 99px; white-space: nowrap; }
 .tag.passed { background: var(--good-back); color: var(--good); }
 .tag.failed, .tag.problem { background: var(--bad-back); color: var(--bad); }
-.tag.warning { background: var(--warn-back); color: var(--warn); }
+.tag.warning, .tag.careful { background: var(--warn-back); color: var(--warn); }
+.tag.danger { background: var(--bad-back); color: var(--bad); }
+.verdict.careful { background: var(--warn-back); color: var(--warn); }
 .tag.skipped, .tag.note { background: var(--page); color: var(--soft); }
 .why { background: var(--bad-back); color: var(--bad); border-radius: 8px; padding: 10px 14px; margin: 0 0 16px; overflow-wrap: anywhere; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
@@ -83,6 +85,17 @@ const char *name_of_outcome(Outcome outcome)
 std::string seconds(std::int64_t milliseconds)
 {
     return format("%.1f s", static_cast<double>(milliseconds) / 1000.0);
+}
+
+std::string places_of(const SafetyFinding &finding)
+{
+    constexpr std::size_t kMost = 12;
+    std::string out;
+    for (std::size_t i = 0; i < finding.where.size() && i < kMost; ++i)
+        out += (out.empty() ? "" : ", ") + finding.where[i];
+    return finding.where.size() > kMost
+               ? out + format(" and %zu more", finding.where.size() - kMost)
+               : out;
 }
 
 std::string tag(const std::string &name)
@@ -231,21 +244,56 @@ std::string test_page(const TestResult &test)
     return out;
 }
 
+// What the app could do to a console, in words of its own: it can pass and be dangerous.
+std::string safety_page(const RunResult &run)
+{
+    if (!run.safety.looked)
+        return {};
+    const Risk risk = run.safety.risk();
+    std::string out = run.only_safety ? "" : "<h2>What it could do to a console</h2>\n";
+    out += std::string("<div class=\"verdict ") +
+           (risk == Risk::danger    ? "bad"
+            : risk == Risk::careful ? "careful"
+                                    : "good") +
+           "\" style=\"margin:0 0 14px\"><strong>" + run.safety.headline() + "</strong><span>" +
+           run.safety.advice() + "</span></div>\n";
+    if (!run.safety.findings.empty())
+    {
+        out += "<div class=\"card\">\n";
+        for (const SafetyFinding &finding : run.safety.findings)
+        {
+            out += "<div class=\"finding\">" + tag(name_of(finding.risk)) + "<div><strong>" +
+                   html_escape(finding.title) + "</strong><p class=\"soft\">" +
+                   html_escape(finding.detail) + "</p>";
+            if (!finding.where.empty())
+                out += "<p class=\"soft\" style=\"overflow-wrap:anywhere\">Where: " +
+                       html_escape(places_of(finding)) + "</p>";
+            out += "</div></div>\n";
+        }
+        out += "</div>\n";
+    }
+    return out + "<p class=\"soft\">" + html_escape(safety_limits()) + "</p>\n";
+}
+
 std::string page(const RunResult &run)
 {
     const std::string name = html_escape(run.app.name);
     std::string out = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta "
                       "name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
                       "<title>" +
-                      name + ": " + lower(word_for(run)) + "</title><style>" + kStyle +
-                      "</style></head><body><main>\n";
+                      name + ": " + lower(run.only_safety ? "is it safe?" : word_for(run)) +
+                      "</title><style>" + kStyle + "</style></head><body><main>\n";
     out += "<h1>" + name + "</h1><p class=\"soft\">" + html_escape(run.app.title_id) +
            (run.app.version.empty() ? "" : ", version " + html_escape(run.app.version)) +
-           ". Tested " + html_escape(run.when) +
+           (run.only_safety ? ". Read, not run, " : ". Tested ") + html_escape(run.when) +
            (run.pc.empty() ? "" : " on " + html_escape(run.pc)) + ".</p>\n";
     if (run.hardware.console != nullptr)
         out += "<p class=\"soft\">Like a " + std::string(run.hardware.console->name) + ": " +
                html_escape(profile_text(run.hardware)) + "</p>\n";
+    if (run.only_safety)
+        return out + safety_page(run) +
+               "<p class=\"soft\" style=\"margin-top:40px\">PS5 App Tester " PS5TEST_VERSION
+               ".</p></main></body></html>\n";
     out += std::string("<div class=\"verdict ") + (run.passed() ? "good" : "bad") + "\"><strong>" +
            word_for(run) + "</strong><span>" + html_escape(verdict(run)) + "</span><span>" +
            show_duration(run.took) +
@@ -266,6 +314,7 @@ std::string page(const RunResult &run)
                    html_escape(finding.detail) + "</p></div></div>\n";
         out += "</div>\n";
     }
+    out += safety_page(run);
     out += "<h2>What this does not tell you</h2><p>These tests ran on a PC, not on a console. A "
            "pass here means that the app does what its tests say "
            "with stand-ins for the console. Still to be checked on a real one:</p><ul>"
@@ -356,6 +405,23 @@ std::string json_text(const RunResult &run)
         findings.push_back("{\"weight\": \"" + std::string(name_of(finding.weight)) +
                            "\", \"title\": " + text(finding.title) +
                            ", \"detail\": " + text(finding.detail) + "}");
+    std::vector<std::string> risks;
+    for (const SafetyFinding &finding : run.safety.findings)
+    {
+        std::vector<std::string> where;
+        for (const std::string &place : finding.where)
+            where.push_back(text(place));
+        risks.push_back("{\"risk\": \"" + std::string(name_of(finding.risk)) + "\", \"title\": " +
+                        text(finding.title) + ", \"detail\": " + text(finding.detail) +
+                        ", \"where\": " + json_list(where, "    ") + "}");
+    }
+    const std::string safety = run.safety.looked
+                                   ? "{\"risk\": \"" + std::string(name_of(run.safety.risk())) +
+                                         "\", \"headline\": " + text(run.safety.headline()) +
+                                         ", \"advice\": " + text(run.safety.advice()) +
+                                         ", \"limits\": " + text(safety_limits()) +
+                                         ", \"findings\": " + json_list(risks, "  ") + "}"
+                                   : "null";
     return "{\n  \"tester\": \"" PS5TEST_VERSION "\",\n  \"anyps5\": " + text(run.engine) +
            ",\n  \"titleId\": " + text(run.app.title_id) + ",\n  \"name\": " + text(run.app.name) +
            ",\n  \"version\": " + text(run.app.version) + ",\n  \"when\": " + text(run.when) +
@@ -363,6 +429,7 @@ std::string json_text(const RunResult &run)
            ",\n  \"hardware\": \"" + run.hardware.id() + "\"" +
            ",\n  \"atOnce\": " + number(run.at_once) + ",\n  \"passed\": " + yes(run.passed()) +
            ",\n  \"unfinished\": " + yes(!run.finished()) +
+           ",\n  \"onlySafety\": " + yes(run.only_safety) + ",\n  \"safety\": " + safety +
            ",\n  \"package\": " + json_list(findings, "  ") +
            ",\n  \"tests\": " + json_list(tests, "  ") + "\n}\n";
 }
@@ -411,8 +478,20 @@ std::string result_text(const TestResult &test)
     return more.empty() ? out : out + "\n          " + replace_all(more, "\n", "\n          ");
 }
 
+std::string safety_text(const Safety &safety)
+{
+    std::string out = safety.headline() + ". " + safety.advice() + "\n";
+    for (const SafetyFinding &finding : safety.findings)
+        out += "\n" + std::string(name_of(finding.risk)) + ": " + finding.title + "\n    " +
+               finding.detail + "\n" +
+               (finding.where.empty() ? "" : "    Where: " + places_of(finding) + "\n");
+    return out + "\n" + safety_limits() + "\n";
+}
+
 std::string report_text(const RunResult &run)
 {
+    if (run.only_safety)
+        return safety_text(run.safety);
     std::string out;
     for (const TestResult &test : run.tests)
         out += result_text(test) + "\n";
@@ -420,6 +499,9 @@ std::string report_text(const RunResult &run)
         if (finding.weight != Weight::note)
             out += "  " + std::string(name_of(finding.weight)) + " " + finding.title +
                    "\n          " + finding.detail + "\n";
+    if (run.safety.risk() >= Risk::careful)
+        out += "  On a console: " + lower(run.safety.headline().substr(0, 1)) +
+               run.safety.headline().substr(1) + ". The report says how.\n";
     return out + "\n" + word_for(run) + ": " + verdict(run) + "\n";
 }
 

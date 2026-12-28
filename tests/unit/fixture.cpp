@@ -39,6 +39,7 @@ EMBED(firmware);
 EMBED(full);
 EMBED(kernel);
 EMBED(launch);
+EMBED(harm);
 EMBED(raw);
 EMBED(rest);
 EMBED(space);
@@ -59,6 +60,7 @@ std::string helper_elf(std::string_view name)
         {"full", helper_full, helper_full_end},
         {"kernel", helper_kernel, helper_kernel_end},
         {"launch", helper_launch, helper_launch_end},
+        {"harm", helper_harm, helper_harm_end},
         {"raw", helper_raw, helper_raw_end},
         {"rest", helper_rest, helper_rest_end},
         {"space", helper_space, helper_space_end},

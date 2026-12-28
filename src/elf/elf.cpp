@@ -222,7 +222,11 @@ bool File::parse(std::string file, std::string *error)
     std::uint64_t names_at = 0;
     if (dynamic.strings != 0 && file_offset(dynamic.strings, &names_at) &&
         inside(bytes, names_at, dynamic.strings_size))
+    {
         names = std::string_view(bytes).substr(names_at, dynamic.strings_size);
+        names_offset = names_at;
+        names_size = names.size();
+    }
     for (const std::uint64_t name : needed_names)
         needed.push_back(string_at(names, name));
 

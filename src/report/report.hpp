@@ -5,6 +5,7 @@
 #pragma once
 
 #include "check/check.hpp"
+#include "check/safety.hpp"
 #include "script/runner.hpp"
 
 #include <cstdint>
@@ -23,6 +24,8 @@ struct RunResult
     std::string engine; // the AnyPS5 it ran with
     Hardware hardware;  // what of the PC the app got
     std::vector<Finding> findings;
+    Safety safety;            // what it could do to a console; says nothing about passing
+    bool only_safety = false; // it was read and not run
     std::vector<TestResult> tests;
     std::size_t planned = 0; // with fewer results than this, the run was stopped half way
     int at_once = 1;         // how many tests ran at the same time
