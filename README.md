@@ -60,8 +60,9 @@ addresses are in it, and which firmwares it was made for. See [below](#is-an-app
 
 ## Getting started
 
-1. Unpack the ZIP into a folder of its own and double-click `ps5test.exe`. A small window opens, and
-   the tester opens in your browser. (The program is not signed, so Windows may say that it protected
+1. Get the ZIP from the [latest release](https://github.com/XeN-Made/Orion-App-Tester/releases/latest),
+   unpack it into a folder of its own and double-click `ps5test.exe`. A small window opens, and the
+   tester opens in your browser. (The program is not signed, so Windows may say that it protected
    your PC: *More info*, then *Run anyway*.)
 2. *Download and install* fetches [AnyPS5](https://github.com/boykopovar/AnyPS5), the program that
    turns PS5 apps into PC programs, from its own release page (136 MB, 400 MB on the drive).
